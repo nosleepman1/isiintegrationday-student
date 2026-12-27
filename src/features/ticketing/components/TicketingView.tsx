@@ -11,7 +11,6 @@ import {
   ExternalLink,
   Phone,
   Search,
-  Ticket,
   Upload,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -156,15 +155,15 @@ export function WavePaymentSection({
   }
 
   const slideVariants = {
-    enter: (dir: number) => (shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: dir * 22 }),
+    enter: (dir: number) => (shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: dir * 20 }),
     center: { opacity: 1, x: 0 },
-    exit: (dir: number) => (shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: dir * -22 }),
+    exit: (dir: number) => (shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: dir * -20 }),
   };
 
   if (!event.ticketingEnabled) {
     return (
-      <div className="mx-auto max-w-md rounded-3xl border border-[#E2E8F0] bg-white p-8 text-center shadow-sm">
-        <h2 className="text-lg font-extrabold text-[#0F172A]">Billetterie bientôt ouverte</h2>
+      <div className="mx-auto max-w-md rounded-2xl border border-[#E4E4DF] bg-white p-8 text-center">
+        <h2 className="text-base font-extrabold text-[#041F4E]">Billetterie bientôt ouverte</h2>
       </div>
     );
   }
@@ -172,22 +171,22 @@ export function WavePaymentSection({
   if (submittedPhone) {
     return (
       <motion.div
-        initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.96 }}
+        initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.97 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="mx-auto max-w-md rounded-3xl border border-[#047857]/30 bg-white p-7 text-center shadow-[0_14px_40px_-14px_rgba(4,120,87,0.2)]"
+        className="mx-auto max-w-md rounded-2xl border border-[#047857]/30 bg-white p-7 text-center shadow-sm"
       >
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#047857]">
-          <CheckCircle2 className="h-8 w-8" />
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]">
+          <CheckCircle2 className="h-7 w-7" />
         </div>
-        <h2 className="mt-4 text-xl font-extrabold text-[#0F172A]">Preuve Wave transmise !</h2>
-        <p className="mt-2 text-xs text-[#64748B]">
-          Un trésorier valide votre capture et débloque votre Pass QR Code.
+        <h2 className="mt-4 text-lg font-extrabold text-[#041F4E]">Preuve Wave transmise</h2>
+        <p className="mt-1.5 text-xs text-[#64748B]">
+          Dès validation par le trésorier, votre Pass QR Code sera disponible.
         </p>
         <motion.button
-          whileTap={{ scale: 0.97 }}
+          whileTap={{ scale: 0.98 }}
           type="button"
           onClick={() => onGoToLookup(submittedPhone)}
-          className="mt-5 flex min-h-12 w-full items-center justify-center rounded-xl bg-gradient-to-r from-[#0F2342] to-[#1D4ED8] text-sm font-bold text-white"
+          className="mt-5 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#041F4E] text-sm font-bold text-white"
         >
           Suivre mon E-Billet
         </motion.button>
@@ -196,32 +195,26 @@ export function WavePaymentSection({
   }
 
   return (
-    <section className="mx-auto max-w-lg rounded-3xl border border-[#E2E8F0] bg-white p-5 shadow-[0_14px_40px_-14px_rgba(19,41,75,0.14)] sm:p-7">
-      {/* Animated Stepper */}
-      <div className="mb-6">
+    <section className="mx-auto max-w-lg rounded-2xl border border-[#E4E4DF] bg-white p-5 shadow-[0_8px_28px_-12px_rgba(4,31,78,0.1)] sm:p-6">
+      <div className="mb-5">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#E0F7FF] text-[#0284C7]">
-              <Ticket className="h-4 w-4" />
-            </span>
-            <div>
-              <h2 className="text-base font-extrabold text-[#0F172A]">Billetterie Wave</h2>
-              <p className="text-[11px] font-medium text-[#64748B]">
-                Étape {step} sur 3 · {WAVE_STEPS[step - 1].label}
-              </p>
-            </div>
+          <div>
+            <h2 className="text-base font-extrabold text-[#041F4E]">Billetterie Wave</h2>
+            <p className="text-[11px] font-medium text-[#64748B]">
+              Étape {step} sur 3 · {WAVE_STEPS[step - 1].label}
+            </p>
           </div>
-          <span className="rounded-full bg-[#EFF6FF] px-3 py-1 text-xs font-extrabold text-[#1D4ED8] tabular-nums">
+          <span className="rounded-full bg-[#F4F4F1] px-3 py-1 text-xs font-extrabold text-[#041F4E] tabular-nums">
             {formatFCFA(event.ticketPrice)}
           </span>
         </div>
 
-        <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+        <div className="mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-[#ECECE7]">
           <motion.div
-            className="h-full rounded-full bg-gradient-to-r from-[#0284C7] via-[#1D4ED8] to-[#13294B]"
+            className="h-full rounded-full bg-[#1863DC]"
             initial={false}
             animate={{ width: `${(step / 3) * 100}%` }}
-            transition={{ type: 'spring', stiffness: 280, damping: 28 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 30 }}
           />
         </div>
       </div>
@@ -238,8 +231,7 @@ export function WavePaymentSection({
             transition={{ duration: 0.2 }}
             className="space-y-4"
           >
-            {/* Wave Payment Highlight Card */}
-            <div className="rounded-2xl bg-gradient-to-br from-[#0F2342] to-[#1B3A6B] p-5 text-white">
+            <div className="rounded-xl bg-[#041F4E] p-5 text-white">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-white/75">Bénéficiaire</span>
                 <span className="font-bold">{event.waveMerchantName}</span>
@@ -252,14 +244,14 @@ export function WavePaymentSection({
                     void navigator.clipboard.writeText(event.wavePhone);
                     toast.success('Numéro Wave copié');
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-2.5 py-1 font-bold text-[#D6A84F] tabular-nums"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-2.5 py-1 font-bold text-[#F2B138] tabular-nums"
                 >
                   {event.wavePhone}
                   <Copy className="h-3.5 w-3.5" />
                 </button>
               </div>
               <div className="mt-4 flex items-baseline justify-between border-t border-white/15 pt-3">
-                <span className="text-xs font-semibold text-white/75">Tarif officiel</span>
+                <span className="text-xs font-semibold text-white/75">Montant</span>
                 <span className="text-2xl font-extrabold text-white tabular-nums">
                   {formatFCFA(event.ticketPrice)}
                 </span>
@@ -267,21 +259,21 @@ export function WavePaymentSection({
             </div>
 
             <motion.a
-              whileTap={{ scale: 0.97 }}
+              whileTap={{ scale: 0.98 }}
               href={event.wavePaymentLink}
               target="_blank"
               rel="noreferrer"
-              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1DC4FF] text-sm font-extrabold text-[#0B1B34] shadow-sm transition-[opacity] duration-150 hover:opacity-95"
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1863DC] text-sm font-bold text-white transition-[background-color] duration-150 hover:bg-[#1454BE]"
             >
               Ouvrir Wave pour payer
               <ExternalLink className="h-4 w-4" />
             </motion.a>
 
             <motion.button
-              whileTap={{ scale: 0.97 }}
+              whileTap={{ scale: 0.98 }}
               type="button"
               onClick={() => switchStep(2)}
-              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F2342] to-[#1D4ED8] text-sm font-bold text-white"
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#041F4E] text-sm font-bold text-white"
             >
               J&apos;ai payé · Continuer
               <ArrowRight className="h-4 w-4" />
@@ -316,17 +308,17 @@ export function WavePaymentSection({
                     setProfileKnown(null);
                   }}
                   placeholder="77 123 45 67"
-                  className="h-12 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] pr-3.5 pl-10 text-base font-medium tabular-nums outline-none focus:border-[#1D4ED8] focus:bg-white focus:ring-4 focus:ring-[#1D4ED8]/10"
+                  className="h-12 w-full rounded-xl border border-[#D4D6DC] bg-[#FAF9F6] pr-3.5 pl-10 text-base font-medium tabular-nums outline-none focus:border-[#1863DC] focus:bg-white"
                 />
               </div>
             </div>
 
-            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3.5">
+            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[#E4E4DF] bg-[#FAF9F6] px-4 py-3.5">
               <input
                 type="checkbox"
                 checked={samePayerPhone}
                 onChange={(e) => setSamePayerPhone(e.target.checked)}
-                className="h-5 w-5 accent-[#1D4ED8]"
+                className="h-5 w-5 accent-[#041F4E]"
               />
               <span className="text-xs font-bold text-[#0F172A]">
                 Payé Wave avec ce même numéro
@@ -336,7 +328,7 @@ export function WavePaymentSection({
             {!samePayerPhone && (
               <div>
                 <label htmlFor="w-payer-phone" className="mb-1.5 block text-xs font-bold text-[#334155]">
-                  Numéro Wave qui a effectué le paiement
+                  Numéro Wave payeur
                 </label>
                 <input
                   id="w-payer-phone"
@@ -345,33 +337,33 @@ export function WavePaymentSection({
                   value={wavePayerPhone}
                   onChange={(e) => setWavePayerPhone(e.target.value)}
                   placeholder="78 999 00 11"
-                  className="h-12 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-4 text-base font-medium tabular-nums outline-none focus:border-[#1D4ED8] focus:bg-white focus:ring-4 focus:ring-[#1D4ED8]/10"
+                  className="h-12 w-full rounded-xl border border-[#D4D6DC] bg-[#FAF9F6] px-4 text-base font-medium tabular-nums outline-none focus:border-[#1863DC] focus:bg-white"
                 />
               </div>
             )}
 
             {needsProfile && (
-              <div className="space-y-3 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+              <div className="space-y-3 rounded-xl border border-[#E4E4DF] bg-[#FAF9F6] p-4">
                 <div className="grid grid-cols-2 gap-2.5">
                   <input
                     type="text"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
                     placeholder="Prénom"
-                    className="h-12 rounded-xl border border-[#CBD5E1] bg-white px-3 text-base outline-none focus:border-[#1D4ED8]"
+                    className="h-12 rounded-xl border border-[#D4D6DC] bg-white px-3 text-base outline-none focus:border-[#1863DC]"
                   />
                   <input
                     type="text"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
                     placeholder="Nom"
-                    className="h-12 rounded-xl border border-[#CBD5E1] bg-white px-3 text-base outline-none focus:border-[#1D4ED8]"
+                    className="h-12 rounded-xl border border-[#D4D6DC] bg-white px-3 text-base outline-none focus:border-[#1863DC]"
                   />
                 </div>
                 <select
                   value={classCode}
                   onChange={(e) => setClassCode(e.target.value)}
-                  className="h-12 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-base outline-none focus:border-[#1D4ED8]"
+                  className="h-12 w-full rounded-xl border border-[#D4D6DC] bg-white px-3 text-base outline-none focus:border-[#1863DC]"
                 >
                   {event.classes.map((c) => (
                     <option key={c.code} value={c.code}>
@@ -386,17 +378,17 @@ export function WavePaymentSection({
               <button
                 type="button"
                 onClick={() => switchStep(1)}
-                className="flex min-h-12 items-center justify-center gap-1 rounded-xl border border-[#CBD5E1] text-sm font-bold text-[#334155]"
+                className="flex min-h-12 items-center justify-center gap-1 rounded-xl border border-[#D4D6DC] text-sm font-bold text-[#334155]"
               >
                 <ArrowLeft className="h-4 w-4" />
                 Retour
               </button>
               <motion.button
-                whileTap={{ scale: 0.97 }}
+                whileTap={{ scale: 0.98 }}
                 type="button"
                 disabled={checkingPhone}
                 onClick={() => void handleStep2Next()}
-                className="flex min-h-12 items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-[#0F2342] to-[#1D4ED8] text-sm font-bold text-white disabled:opacity-60"
+                className="flex min-h-12 items-center justify-center gap-1 rounded-xl bg-[#041F4E] text-sm font-bold text-white disabled:opacity-60"
               >
                 {checkingPhone ? '...' : 'Suivant'}
                 <ArrowRight className="h-4 w-4" />
@@ -428,20 +420,20 @@ export function WavePaymentSection({
               whileTap={{ scale: 0.98 }}
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="flex min-h-44 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#1D4ED8]/40 bg-gradient-to-b from-[#EFF6FF] to-[#F8FAFC] p-5 text-center"
+              className="flex min-h-40 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#041F4E]/30 bg-[#FAF9F6] p-5 text-center hover:border-[#1863DC]"
             >
               {proofPreview ? (
                 <img
                   src={proofPreview}
                   alt="Capture Wave"
-                  className="max-h-56 rounded-xl border border-[#CBD5E1] object-contain"
+                  className="max-h-56 rounded-xl border border-[#D4D6DC] object-contain"
                 />
               ) : (
                 <>
-                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#1D4ED8] text-white shadow-sm">
-                    <Upload className="h-6 w-6" />
+                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#041F4E] text-white">
+                    <Upload className="h-5 w-5" />
                   </span>
-                  <span className="text-sm font-extrabold text-[#0F172A]">
+                  <span className="text-sm font-extrabold text-[#041F4E]">
                     Importer ma capture Wave
                   </span>
                 </>
@@ -453,23 +445,23 @@ export function WavePaymentSection({
               value={waveTxId}
               onChange={(e) => setWaveTxId(e.target.value.toUpperCase())}
               placeholder="ID transaction Wave (optionnel)"
-              className="h-12 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-4 text-base uppercase outline-none focus:border-[#1D4ED8] focus:bg-white focus:ring-4 focus:ring-[#1D4ED8]/10"
+              className="h-12 w-full rounded-xl border border-[#D4D6DC] bg-[#FAF9F6] px-4 text-base uppercase outline-none focus:border-[#1863DC] focus:bg-white"
             />
 
             <div className="grid grid-cols-3 gap-2.5">
               <button
                 type="button"
                 onClick={() => switchStep(2)}
-                className="flex min-h-12 items-center justify-center gap-1 rounded-xl border border-[#CBD5E1] text-sm font-bold text-[#334155]"
+                className="flex min-h-12 items-center justify-center gap-1 rounded-xl border border-[#D4D6DC] text-sm font-bold text-[#334155]"
               >
                 <ArrowLeft className="h-4 w-4" />
                 Retour
               </button>
               <motion.button
-                whileTap={{ scale: 0.97 }}
+                whileTap={{ scale: 0.98 }}
                 type="submit"
                 disabled={mutation.isPending}
-                className="col-span-2 flex min-h-12 items-center justify-center rounded-xl bg-gradient-to-r from-[#0F2342] to-[#1D4ED8] text-sm font-bold text-white shadow-[0_10px_24px_-8px_rgba(29,78,216,0.55)] disabled:opacity-60"
+                className="col-span-2 flex min-h-12 items-center justify-center rounded-xl bg-[#1863DC] text-sm font-bold text-white hover:bg-[#041F4E] disabled:opacity-60"
               >
                 {mutation.isPending ? 'Envoi...' : 'Finaliser'}
               </motion.button>
@@ -524,9 +516,9 @@ export function TicketLookupSection({
     <section className="mx-auto max-w-lg space-y-5">
       <form
         onSubmit={handleSearch}
-        className="space-y-3.5 rounded-3xl border border-[#E2E8F0] bg-white p-5 shadow-[0_14px_40px_-14px_rgba(19,41,75,0.14)] sm:p-6"
+        className="space-y-3.5 rounded-2xl border border-[#E4E4DF] bg-white p-5 shadow-[0_8px_28px_-12px_rgba(4,31,78,0.1)] sm:p-6"
       >
-        <h2 className="text-base font-extrabold text-[#0F172A]">
+        <h2 className="text-base font-extrabold text-[#041F4E]">
           Mon Reçu & Pass Officiel
         </h2>
         <div className="relative">
@@ -538,14 +530,14 @@ export function TicketLookupSection({
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="Numéro WhatsApp (77 123 45 67)"
-            className="h-12 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] pr-4 pl-10 text-base font-medium tabular-nums outline-none focus:border-[#1D4ED8] focus:bg-white focus:ring-4 focus:ring-[#1D4ED8]/10"
+            className="h-12 w-full rounded-xl border border-[#D4D6DC] bg-[#FAF9F6] pr-4 pl-10 text-base font-medium tabular-nums outline-none focus:border-[#1863DC] focus:bg-white"
           />
         </div>
         <motion.button
-          whileTap={{ scale: 0.97 }}
+          whileTap={{ scale: 0.98 }}
           type="submit"
           disabled={mutation.isPending}
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F2342] to-[#1D4ED8] text-sm font-bold text-white shadow-sm"
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#041F4E] text-sm font-bold text-white hover:bg-[#1863DC]"
         >
           <Search className="h-4 w-4" />
           {mutation.isPending ? 'Recherche...' : 'Afficher mon Pass QR'}
@@ -553,21 +545,21 @@ export function TicketLookupSection({
       </form>
 
       {notFound && (
-        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 text-center text-xs font-semibold text-[#64748B]">
+        <div className="rounded-xl border border-[#E4E4DF] bg-white p-5 text-center text-xs font-semibold text-[#64748B]">
           Aucun dossier trouvé pour ce numéro.
         </div>
       )}
 
       {result && (
         <motion.div
-          initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25 }}
         >
           {result.ticket ? (
             <TicketCard ticket={result.ticket} event={event} />
           ) : result.latestPayment?.status === 'PENDING' ? (
-            <div className="rounded-2xl border border-[#F59E0B]/40 bg-[#FFFBEB] p-5 text-xs">
+            <div className="rounded-xl border border-[#F59E0B]/40 bg-[#FFFBEB] p-5 text-xs">
               <div className="flex items-center gap-2 font-extrabold text-[#B45309] uppercase">
                 <Clock className="h-4 w-4" />
                 Validation Wave en cours
@@ -578,7 +570,7 @@ export function TicketLookupSection({
               </p>
             </div>
           ) : result.latestPayment?.status === 'REJECTED' ? (
-            <div className="rounded-2xl border border-[#EF4444]/40 bg-[#FEF2F2] p-5 text-xs">
+            <div className="rounded-xl border border-[#EF4444]/40 bg-[#FEF2F2] p-5 text-xs">
               <div className="flex items-center gap-2 font-extrabold text-[#B91C1C] uppercase">
                 <AlertCircle className="h-4 w-4" />
                 Preuve Wave refusée
@@ -589,13 +581,13 @@ export function TicketLookupSection({
               <button
                 type="button"
                 onClick={() => onGoToWave(result.participant.phone)}
-                className="mt-3 min-h-11 w-full rounded-xl bg-[#13294B] text-xs font-bold text-white"
+                className="mt-3 min-h-11 w-full rounded-xl bg-[#041F4E] text-xs font-bold text-white"
               >
                 Renvoyer ma capture
               </button>
             </div>
           ) : (
-            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 text-xs shadow-sm">
+            <div className="rounded-xl border border-[#E4E4DF] bg-white p-5 text-xs">
               <p className="font-bold text-[#0F172A]">
                 {result.participant.firstName} {result.participant.lastName} · En attente de ticket
               </p>
@@ -603,7 +595,7 @@ export function TicketLookupSection({
                 <button
                   type="button"
                   onClick={() => onGoToWave(result.participant.phone)}
-                  className="mt-3 min-h-11 w-full rounded-xl bg-gradient-to-r from-[#0F2342] to-[#1D4ED8] text-xs font-bold text-white"
+                  className="mt-3 min-h-11 w-full rounded-xl bg-[#1863DC] text-xs font-bold text-white"
                 >
                   Payer mon ticket ({formatFCFA(event.ticketPrice)})
                 </button>

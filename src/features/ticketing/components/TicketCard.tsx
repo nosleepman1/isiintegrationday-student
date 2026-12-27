@@ -21,13 +21,13 @@ const RECEIPT_STYLES: Record<
   }
 > = {
   prestige: {
-    label: 'ISI Prestige',
-    headerBg: '#0F2342',
-    headerAccent: '#D6A84F',
+    label: 'ISI Officiel',
+    headerBg: '#041F4E',
+    headerAccent: '#F2B138',
     bodyBg: '#FFFFFF',
-    ink: '#111318',
+    ink: '#041F4E',
     muted: '#575A63',
-    border: '#13294B',
+    border: '#041F4E',
     stubBg: '#F8FAFC',
   },
   editorial: {
@@ -400,9 +400,9 @@ export function TicketCard({ ticket, event }: TicketCardProps) {
 
         {/* Realistic Ticket Perforation Line with Side Notches */}
         <div className="relative flex items-center" style={{ backgroundColor: st.stubBg }}>
-          <div className="-ml-3 h-6 w-6 rounded-full bg-[#F2F5FA]" />
+          <div className="-ml-3 h-6 w-6 rounded-full bg-[#F4F4F1]" />
           <div className="mx-2 flex-1 border-t-2 border-dashed border-[#CBD5E1]" />
-          <div className="-mr-3 h-6 w-6 rounded-full bg-[#F2F5FA]" />
+          <div className="-mr-3 h-6 w-6 rounded-full bg-[#F4F4F1]" />
         </div>
 
         {/* Scan Stub */}
