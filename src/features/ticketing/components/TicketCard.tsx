@@ -44,28 +44,28 @@ export function TicketCard({ ticket, event }: TicketCardProps) {
     ctx.fillRect(0, 0, 900, 220);
 
     ctx.fillStyle = '#D6A84F';
-    ctx.font = '600 20px "IBM Plex Mono", monospace';
+    ctx.font = '600 20px "Montserrat", sans-serif';
     ctx.fillText('E-BILLET OFFICIEL · ISI KEUR MASSAR', 56, 72);
 
     ctx.fillStyle = '#F7F5F0';
-    ctx.font = '400 54px "Instrument Serif", Georgia, serif';
-    ctx.fillText(event.eventName, 56, 138);
+    ctx.font = '700 44px "Montserrat", sans-serif';
+    ctx.fillText(event.eventName, 56, 136);
 
     ctx.fillStyle = '#B6C5DC';
-    ctx.font = '500 20px "IBM Plex Mono", monospace';
+    ctx.font = '500 20px "Montserrat", sans-serif';
     ctx.fillText(`${event.eventDate} · ${event.eventLocation}`, 56, 182);
 
     // Participant details
     ctx.fillStyle = '#575A63';
-    ctx.font = '600 18px "IBM Plex Mono", monospace';
+    ctx.font = '600 18px "Montserrat", sans-serif';
     ctx.fillText('PARTICIPANT', 56, 290);
 
     ctx.fillStyle = '#111318';
-    ctx.font = '700 42px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '700 40px "Montserrat", sans-serif';
     ctx.fillText(ticket.participantName, 56, 342);
 
     ctx.fillStyle = '#13294B';
-    ctx.font = '600 24px "IBM Plex Mono", monospace';
+    ctx.font = '600 24px "Montserrat", sans-serif';
     ctx.fillText(ticket.participantClass, 56, 384);
 
     // Divider
@@ -79,10 +79,10 @@ export function TicketCard({ ticket, event }: TicketCardProps) {
     // Ticket meta grid
     const drawMeta = (label: string, val: string, x: number, y: number) => {
       ctx.fillStyle = '#575A63';
-      ctx.font = '500 16px "IBM Plex Mono", monospace';
+      ctx.font = '500 16px "Montserrat", sans-serif';
       ctx.fillText(label, x, y);
       ctx.fillStyle = '#111318';
-      ctx.font = '600 24px "IBM Plex Mono", monospace';
+      ctx.font = '700 23px "Montserrat", sans-serif';
       ctx.fillText(val, x, y + 34);
     };
     drawMeta('CODE BILLET', ticket.ticketCode, 56, 474);
@@ -108,7 +108,7 @@ export function TicketCard({ ticket, event }: TicketCardProps) {
 
     ctx.textAlign = 'center';
     ctx.fillStyle = '#575A63';
-    ctx.font = '500 18px "IBM Plex Mono", monospace';
+    ctx.font = '600 17px "Montserrat", sans-serif';
     ctx.fillText('PRÉSENTEZ CE QR CODE À L’ENTRÉE — USAGE UNIQUE ANTI-DOUBLON', 450, 1110);
     ctx.fillText(ticket.qrPayload, 450, 1152);
 

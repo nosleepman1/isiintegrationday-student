@@ -95,7 +95,7 @@ export async function renderPosterToCanvas(params: PosterRenderParams): Promise<
   // Top editorial strip
   const topY = pad + 54;
   ctx.fillStyle = theme.muted;
-  ctx.font = '600 22px "IBM Plex Mono", monospace';
+  ctx.font = '600 22px "Montserrat", sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText('ISI KEUR MASSAR', pad + 38, topY);
 
@@ -147,9 +147,9 @@ export async function renderPosterToCanvas(params: PosterRenderParams): Promise<
     // Minimalist typographic placeholder before photo upload
     ctx.fillStyle = theme.muted;
     ctx.textAlign = 'center';
-    ctx.font = '500 26px "IBM Plex Mono", monospace';
+    ctx.font = '600 26px "Montserrat", sans-serif';
     ctx.fillText('VOTRE PHOTO ICI', WIDTH / 2, frameY + frameSize / 2 - 10);
-    ctx.font = '400 20px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '400 20px "Montserrat", sans-serif';
     ctx.fillText('Importez votre portrait pour personnaliser', WIDTH / 2, frameY + frameSize / 2 + 28);
   }
   ctx.restore();
@@ -160,11 +160,11 @@ export async function renderPosterToCanvas(params: PosterRenderParams): Promise<
   ctx.strokeRect(frameX, frameY, frameSize, frameSize);
 
   // 3. Flagship Display Statement: "J'Y SERAI !"
-  const displayY = frameY + frameSize + 126;
+  const displayY = frameY + frameSize + 122;
   ctx.textAlign = 'center';
   ctx.fillStyle = theme.ink;
-  ctx.font = 'italic 400 116px "Instrument Serif", Georgia, serif';
-  ctx.fillText("J'y serai !", WIDTH / 2, displayY);
+  ctx.font = '800 92px "Montserrat", sans-serif';
+  ctx.fillText("J'Y SERAI !", WIDTH / 2, displayY);
 
   // Accent rule below "J'y serai !"
   ctx.fillStyle = theme.accent;
@@ -173,11 +173,11 @@ export async function renderPosterToCanvas(params: PosterRenderParams): Promise<
   // 4. Student Name & Class
   const fullName = `${params.firstName.trim() || 'Prénom'} ${params.lastName.trim() || 'Nom'}`.toUpperCase();
   ctx.fillStyle = theme.ink;
-  ctx.font = '700 42px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '700 40px "Montserrat", sans-serif';
   ctx.fillText(truncateText(ctx, fullName, WIDTH - 180), WIDTH / 2, displayY + 94);
 
   const clsText = (params.classLabel || 'LICENCE · ISI KEUR MASSAR').toUpperCase();
-  ctx.font = '600 22px "IBM Plex Mono", monospace';
+  ctx.font = '600 22px "Montserrat", sans-serif';
   const badgeW = Math.min(ctx.measureText(clsText).width + 52, WIDTH - 200);
   const badgeH = 48;
   const badgeX = (WIDTH - badgeW) / 2;
@@ -201,14 +201,14 @@ export async function renderPosterToCanvas(params: PosterRenderParams): Promise<
 
   ctx.textAlign = 'left';
   ctx.fillStyle = theme.ink;
-  ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '700 26px "Montserrat", sans-serif';
   ctx.fillText(truncateText(ctx, params.eventName || "Journée d'Intégration ISI 2026", 690), pad + 38, footerTop + 50);
 
   ctx.fillStyle = theme.muted;
-  ctx.font = '500 21px "IBM Plex Mono", monospace';
+  ctx.font = '600 20px "Montserrat", sans-serif';
   ctx.fillText(truncateText(ctx, params.eventDate || '2026', 690), pad + 38, footerTop + 88);
 
-  ctx.font = '400 20px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '400 20px "Montserrat", sans-serif';
   ctx.fillText(truncateText(ctx, params.eventLocation || 'ISI Keur Massar', 690), pad + 38, footerTop + 122);
 
   // Mini QR invite on right of footer
