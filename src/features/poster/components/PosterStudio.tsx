@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowLeft,
   ArrowRight,
   Camera,
   Check,
@@ -8,6 +9,7 @@ import {
   Move,
   RotateCcw,
   Share2,
+  Sparkles,
   ZoomIn,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -28,6 +30,12 @@ interface PosterStudioProps {
   onGoToTicket: (phone: string) => void;
 }
 
+const STEPS = [
+  { id: 1, label: 'Identité' },
+  { id: 2, label: 'Photo' },
+  { id: 3, label: 'Modèle & Export' },
+] as const;
+
 export function PosterStudio({
   event,
   interestedCount,
@@ -38,7 +46,8 @@ export function PosterStudio({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [themeId, setThemeId] = useState<PosterThemeId>('navy');
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [themeId, setThemeId] = useState<PosterThemeId>('prestige');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [phone, setPhone] = useState('');
@@ -82,6 +91,7 @@ export function PosterStudio({
       shareUrl,
     });
   }, [
+    step,
     themeId,
     photoImg,
     zoom,
@@ -102,11 +112,9 @@ export function PosterStudio({
       onRegistered(res.participant);
       void queryClient.invalidateQueries({ queryKey: eventKeys.all });
       downloadCanvas(res.participant.firstName, res.participant.lastName);
-      toast.success('Votre affiche HD « J\'y serai ! » a été téléchargée.');
+      toast.success('Votre affiche HD « J\'Y SERAI ! » a été téléchargée.');
     },
-    onError: (err: Error) => {
-      toast.error(err.message);
-    },
+    onError: (err: Error) => toast.error(err.message),
   });
 
   function handleFileChange(file?: File) {
@@ -139,21 +147,34 @@ export function PosterStudio({
     link.click();
   }
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!photoFile) {
-      toast.error('Ajoutez votre photo pour personnaliser votre affiche « J\'y serai ! ».');
-      return;
-    }
+  function goNextFromStep1() {
     if (firstName.trim().length < 2 || lastName.trim().length < 2) {
-      toast.error('Veuillez saisir votre prénom et votre nom.');
+      toast.error('Veuillez saisir votre prénom et votre nom (min 2 caractères).');
       return;
     }
     if (phone.replace(/\D/g, '').length < 8) {
-      toast.error('Veuillez saisir un numéro WhatsApp valide.');
+      toast.error('Veuillez saisir un numéro WhatsApp valide (ex. 77 123 45 67).');
       return;
     }
+    setStep(2);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 
+  function goNextFromStep2() {
+    if (!photoFile) {
+      toast.error('Ajoutez votre photo pour continuer vers le choix du modèle.');
+      return;
+    }
+    setStep(3);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function handleFinalSubmit() {
+    if (!photoFile) {
+      toast.error('Votre photo est requise.');
+      setStep(2);
+      return;
+    }
     const fd = new FormData();
     fd.append('firstName', firstName.trim());
     fd.append('lastName', lastName.trim());
@@ -178,159 +199,113 @@ export function PosterStudio({
   }
 
   return (
-    <section aria-label="Studio Affiche J'y serai" className="border-t border-[#DCD7CC]">
-      <div className="mx-auto grid max-w-6xl grid-cols-1 lg:grid-cols-12">
-        {/* Left column: Form & Studio Controls */}
-        <div className="border-b border-[#DCD7CC] p-6 sm:p-10 lg:col-span-6 lg:border-r lg:border-b-0">
-          <div className="mb-8 flex items-baseline justify-between gap-4 border-b border-[#DCD7CC] pb-4">
-            <div>
-              <p className="font-mono text-[11px] font-medium tracking-[0.14em] text-[#575A63] uppercase">
-                01 / Studio Affiche Officielle
-              </p>
-              <h2 className="mt-1 font-serif text-4xl leading-none tracking-tight text-[#111318]">
-                Créez votre visuel « J&apos;y serai ! »
-              </h2>
-            </div>
-            <span className="shrink-0 font-mono text-xs text-[#13294B] tabular-nums">
-              {interestedCount} inscrit{interestedCount > 1 ? 's' : ''}
-            </span>
+    <section aria-label="Studio Affiche J'y serai" className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
+      {/* Hidden photo input shared across steps */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="hidden"
+        onChange={(e) => handleFileChange(e.target.files?.[0])}
+      />
+
+      {/* Stepper Header */}
+      <div className="mb-5 border border-[#DCD7CC] bg-white p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-[11px] font-bold tracking-[0.12em] text-[#13294B] uppercase">
+              Studio « J&apos;y serai ! » · Étape {step} sur 3
+            </p>
+            <h2 className="mt-0.5 text-lg font-bold text-[#111318] sm:text-xl">
+              {step === 1 && 'Vos informations étudiant'}
+              {step === 2 && 'Importez et cadrez votre portrait'}
+              {step === 3 && 'Choisissez votre modèle & téléchargez'}
+            </h2>
           </div>
+          <span className="border border-[#DCD7CC] bg-[#F7F5F0] px-2.5 py-1 text-xs font-semibold text-[#13294B] tabular-nums">
+            {interestedCount} participant{interestedCount > 1 ? 's' : ''}
+          </span>
+        </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Step 1: Photo upload + crop */}
-            <div>
-              <label className="mb-2 block font-mono text-[11px] font-medium tracking-[0.12em] text-[#575A63] uppercase">
-                1. Votre portrait
-              </label>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="hidden"
-                onChange={(e) => handleFileChange(e.target.files?.[0])}
-              />
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex min-h-11 items-center gap-2 border border-[#13294B] bg-[#13294B] px-4 py-2.5 text-sm font-medium text-[#F7F5F0] transition-[transform,background-color] duration-150 hover:bg-[#1C3B6B] active:scale-[0.97]"
+        {/* Zeigarnik Progress Bar */}
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          {STEPS.map((s) => {
+            const done = step > s.id;
+            const current = step === s.id;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => {
+                  if (s.id < step) setStep(s.id);
+                }}
+                disabled={s.id > step}
+                className="text-left disabled:cursor-default"
+              >
+                <div
+                  className={`h-1.5 w-full transition-[background-color] duration-200 ${
+                    done || current ? 'bg-[#13294B]' : 'bg-[#E6E1D6]'
+                  }`}
+                />
+                <span
+                  className={`mt-1.5 block text-[11px] font-semibold ${
+                    current ? 'text-[#13294B]' : done ? 'text-[#047857]' : 'text-[#8C8980]'
+                  }`}
                 >
-                  <Camera className="h-4 w-4" strokeWidth={1.5} />
-                  {photoImg ? 'Changer la photo' : 'Importer ma photo'}
-                </button>
-                {photoImg && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setZoom(1);
-                      setOffset({ x: 0, y: 0 });
-                    }}
-                    className="inline-flex min-h-11 items-center gap-1.5 border border-[#DCD7CC] px-3 py-2 text-xs font-medium text-[#575A63] transition-[transform,border-color] duration-150 hover:border-[#111318] hover:text-[#111318] active:scale-[0.97]"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    Recentrer
-                  </button>
-                )}
-              </div>
+                  0{s.id}. {s.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
-              {photoImg && (
-                <div className="mt-4 border border-[#DCD7CC] bg-[#EFECE5]/60 p-3.5">
-                  <div className="flex items-center justify-between text-xs text-[#575A63]">
-                    <span className="inline-flex items-center gap-1.5 font-mono">
-                      <ZoomIn className="h-3.5 w-3.5" strokeWidth={1.5} />
-                      Zoom ({Math.round(zoom * 100)}%)
-                    </span>
-                    <span className="inline-flex items-center gap-1 font-mono text-[11px]">
-                      <Move className="h-3.5 w-3.5" strokeWidth={1.5} />
-                      Glissez l&apos;aperçu pour recadrer
-                    </span>
-                  </div>
+      {/* Main Responsive Split */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+        {/* Left: Step Form Panel */}
+        <div className="border border-[#DCD7CC] bg-white p-5 sm:p-7 lg:col-span-6">
+          {step === 1 && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="jy-firstname" className="mb-1.5 block text-xs font-semibold text-[#3A3D45]">
+                    Prénom
+                  </label>
                   <input
-                    type="range"
-                    min={1}
-                    max={2.2}
-                    step={0.05}
-                    value={zoom}
-                    onChange={(e) => setZoom(Number(e.target.value))}
-                    className="mt-2 w-full accent-[#13294B]"
+                    id="jy-firstname"
+                    type="text"
+                    autoComplete="given-name"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    placeholder="Ex. Moussa"
+                    className="h-12 w-full border border-[#CFCAC0] bg-[#FAF9F6] px-4 text-base text-[#111318] outline-none focus:border-[#1D4ED8] focus:bg-white"
                   />
                 </div>
-              )}
-            </div>
-
-            {/* Step 2: Style picker */}
-            <div>
-              <label className="mb-2 block font-mono text-[11px] font-medium tracking-[0.12em] text-[#575A63] uppercase">
-                2. Style de l&apos;affiche
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                {(Object.keys(POSTER_THEMES) as PosterThemeId[]).map((id) => {
-                  const t = POSTER_THEMES[id];
-                  const active = themeId === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => setThemeId(id)}
-                      className={`flex items-center gap-2 border px-3 py-2.5 text-left text-xs font-medium transition-[transform,border-color,background-color] duration-150 active:scale-[0.98] ${
-                        active
-                          ? 'border-[#13294B] bg-[#13294B] text-[#F7F5F0]'
-                          : 'border-[#DCD7CC] bg-transparent text-[#111318] hover:border-[#13294B]'
-                      }`}
-                    >
-                      <span
-                        className="h-3.5 w-3.5 shrink-0 border border-white/30"
-                        style={{ backgroundColor: t.bg }}
-                      />
-                      <span className="truncate">{t.label}</span>
-                    </button>
-                  );
-                })}
+                <div>
+                  <label htmlFor="jy-lastname" className="mb-1.5 block text-xs font-semibold text-[#3A3D45]">
+                    Nom
+                  </label>
+                  <input
+                    id="jy-lastname"
+                    type="text"
+                    autoComplete="family-name"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    placeholder="Ex. Diop"
+                    className="h-12 w-full border border-[#CFCAC0] bg-[#FAF9F6] px-4 text-base text-[#111318] outline-none focus:border-[#1D4ED8] focus:bg-white"
+                  />
+                </div>
               </div>
-            </div>
 
-            {/* Step 3: Student details */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="jy-firstname" className="mb-1.5 block font-mono text-[11px] tracking-[0.1em] text-[#575A63] uppercase">
-                  Prénom
-                </label>
-                <input
-                  id="jy-firstname"
-                  type="text"
-                  required
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
-                  placeholder="Ex. Moussa"
-                  className="h-11 w-full border border-[#CFCAC0] bg-white px-3.5 text-sm text-[#111318] outline-none transition-[border-color] duration-150 focus:border-[#1D4ED8]"
-                />
-              </div>
-              <div>
-                <label htmlFor="jy-lastname" className="mb-1.5 block font-mono text-[11px] tracking-[0.1em] text-[#575A63] uppercase">
-                  Nom
-                </label>
-                <input
-                  id="jy-lastname"
-                  type="text"
-                  required
-                  value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
-                  placeholder="Ex. Diop"
-                  className="h-11 w-full border border-[#CFCAC0] bg-white px-3.5 text-sm text-[#111318] outline-none transition-[border-color] duration-150 focus:border-[#1D4ED8]"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="jy-class" className="mb-1.5 block font-mono text-[11px] tracking-[0.1em] text-[#575A63] uppercase">
-                  Classe / Filière
+                <label htmlFor="jy-class" className="mb-1.5 block text-xs font-semibold text-[#3A3D45]">
+                  Classe / Filière (ISI Keur Massar)
                 </label>
                 <select
                   id="jy-class"
                   value={classCode}
                   onChange={(e) => setClassCode(e.target.value)}
-                  className="h-11 w-full border border-[#CFCAC0] bg-white px-3 text-sm text-[#111318] outline-none transition-[border-color] duration-150 focus:border-[#1D4ED8]"
+                  className="h-12 w-full border border-[#CFCAC0] bg-[#FAF9F6] px-3.5 text-base text-[#111318] outline-none focus:border-[#1D4ED8] focus:bg-white"
                 >
                   {event.classes.map((cls) => (
                     <option key={cls.code} value={cls.code}>
@@ -339,92 +314,239 @@ export function PosterStudio({
                   ))}
                 </select>
               </div>
+
               <div>
-                <label htmlFor="jy-phone" className="mb-1.5 block font-mono text-[11px] tracking-[0.1em] text-[#575A63] uppercase">
-                  Téléphone WhatsApp
+                <label htmlFor="jy-phone" className="mb-1.5 block text-xs font-semibold text-[#3A3D45]">
+                  Numéro WhatsApp
                 </label>
                 <input
                   id="jy-phone"
                   type="tel"
-                  required
+                  inputMode="tel"
+                  autoComplete="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="77 123 45 67"
-                  className="h-11 w-full border border-[#CFCAC0] bg-white px-3.5 font-mono text-sm text-[#111318] outline-none transition-[border-color] duration-150 focus:border-[#1D4ED8]"
+                  className="h-12 w-full border border-[#CFCAC0] bg-[#FAF9F6] px-4 text-base font-medium tabular-nums outline-none focus:border-[#1D4ED8] focus:bg-white"
                 />
+                <p className="mt-1 text-[11px] text-[#575A63]">
+                  Permet de retrouver votre E-Billet et d&apos;éviter les doublons dans les statistiques.
+                </p>
+              </div>
+
+              <label className="flex cursor-pointer items-start gap-3 border border-[#E6E1D6] bg-[#FAF9F6] p-3.5">
+                <input
+                  type="checkbox"
+                  checked={wantsTicket}
+                  onChange={(e) => setWantsTicket(e.target.checked)}
+                  className="mt-0.5 h-5 w-5 accent-[#13294B]"
+                />
+                <span className="text-xs leading-relaxed text-[#3A3D45]">
+                  Je compte prendre mon ticket pour la Journée d&apos;Intégration (aide le comité à prévoir le nombre de places).
+                </span>
+              </label>
+
+              <button
+                type="button"
+                onClick={goNextFromStep1}
+                className="flex min-h-12 w-full items-center justify-center gap-2 bg-[#13294B] px-5 text-sm font-semibold text-white transition-[transform,background-color] duration-150 hover:bg-[#1C3B6B] active:scale-[0.98]"
+              >
+                Continuer vers ma photo
+                <ArrowRight className="h-4 w-4" strokeWidth={2} />
+              </button>
+            </div>
+          )}
+
+          {step === 2 && (
+            <div className="space-y-5">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="flex min-h-32 w-full flex-col items-center justify-center gap-2 border-2 border-dashed border-[#13294B]/40 bg-[#FAF9F6] p-6 text-center transition-[border-color,background-color] duration-150 hover:border-[#13294B] active:scale-[0.99]"
+              >
+                <Camera className="h-7 w-7 text-[#13294B]" strokeWidth={1.6} />
+                <span className="text-sm font-bold text-[#111318]">
+                  {photoImg ? 'Changer ma photo portrait' : 'Choisir une photo dans ma galerie'}
+                </span>
+                <span className="text-xs text-[#575A63]">
+                  JPG, PNG ou WebP (max 5 Mo) · Utilisée sur votre affiche & E-Billet
+                </span>
+              </button>
+
+              {photoImg && (
+                <div className="space-y-3 border border-[#E6E1D6] bg-[#FAF9F6] p-4">
+                  <div className="flex items-center justify-between text-xs font-semibold text-[#3A3D45]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <ZoomIn className="h-4 w-4 text-[#13294B]" strokeWidth={1.75} />
+                      Zoom : {Math.round(zoom * 100)}%
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setZoom(1);
+                        setOffset({ x: 0, y: 0 });
+                      }}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#13294B] underline"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Recentrer
+                    </button>
+                  </div>
+                  <input
+                    type="range"
+                    min={1}
+                    max={2.2}
+                    step={0.05}
+                    value={zoom}
+                    onChange={(e) => setZoom(Number(e.target.value))}
+                    className="h-2 w-full accent-[#13294B]"
+                  />
+                  <p className="flex items-center gap-1.5 text-[11px] text-[#575A63]">
+                    <Move className="h-3.5 w-3.5 shrink-0" />
+                    Astuce : glissez directement votre doigt sur l&apos;aperçu ci-dessous pour ajuster votre visage.
+                  </p>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  className="flex min-h-12 items-center justify-center gap-1.5 border border-[#CFCAC0] text-sm font-semibold text-[#3A3D45] active:scale-[0.98]"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  Retour
+                </button>
+                <button
+                  type="button"
+                  onClick={goNextFromStep2}
+                  className="flex min-h-12 items-center justify-center gap-1.5 bg-[#13294B] text-sm font-semibold text-white active:scale-[0.98]"
+                >
+                  Choisir modèle
+                  <ArrowRight className="h-4 w-4" />
+                </button>
               </div>
             </div>
+          )}
 
-            <label className="flex cursor-pointer items-start gap-3 border border-[#DCD7CC] bg-white/70 p-3.5">
-              <input
-                type="checkbox"
-                checked={wantsTicket}
-                onChange={(e) => setWantsTicket(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#13294B]"
-              />
-              <span className="text-xs leading-relaxed text-[#3A3D45]">
-                Je confirme mon intention de participer à la Journée d&apos;Intégration et je souhaite réserver mon billet (aide le comité à calibrer la logistique).
-              </span>
-            </label>
-
-            <button
-              type="submit"
-              disabled={mutation.isPending}
-              className="flex min-h-12 w-full items-center justify-center gap-2 bg-[#1D4ED8] px-6 py-3.5 text-sm font-semibold text-white transition-[transform,background-color,opacity] duration-150 hover:bg-[#1E40AF] active:scale-[0.98] disabled:opacity-60"
-            >
-              <Download className="h-4 w-4" strokeWidth={1.75} />
-              {mutation.isPending
-                ? 'Enregistrement et export HD...'
-                : 'Enregistrer & Télécharger mon affiche HD'}
-            </button>
-          </form>
-
-          {completed && (
-            <div className="mt-6 border border-[#13294B] bg-[#13294B] p-5 text-[#F7F5F0]">
-              <div className="flex items-center gap-2 font-mono text-xs text-[#D6A84F] uppercase">
-                <Check className="h-4 w-4" strokeWidth={2} />
-                Affiche enregistrée · Code {completed.registrationCode}
+          {step === 3 && (
+            <div className="space-y-5">
+              <div>
+                <p className="mb-2.5 text-xs font-bold tracking-wider text-[#575A63] uppercase">
+                  Sélectionnez votre modèle d&apos;affiche HD
+                </p>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {POSTER_THEMES.map((t) => {
+                    const active = themeId === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setThemeId(t.id)}
+                        className={`flex items-center gap-3 border p-3 text-left transition-[border-color,background-color,transform] duration-150 active:scale-[0.98] ${
+                          active
+                            ? 'border-[#13294B] bg-[#13294B] text-white'
+                            : 'border-[#DCD7CC] bg-[#FAF9F6] text-[#111318] hover:border-[#13294B]'
+                        }`}
+                      >
+                        <span
+                          className="flex h-8 w-8 shrink-0 items-center justify-center border border-black/15"
+                          style={{ backgroundColor: t.swatchBg }}
+                        >
+                          <span
+                            className="h-3 w-3 rounded-full"
+                            style={{ backgroundColor: t.swatchAccent }}
+                          />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-xs font-bold">{t.label}</span>
+                          <span
+                            className={`block truncate text-[10px] ${
+                              active ? 'text-[#CBD5E1]' : 'text-[#575A63]'
+                            }`}
+                          >
+                            {t.tag}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <p className="mt-2 text-sm text-[#DCE4F0]">
-                Partagez votre affiche en statut WhatsApp pour mobiliser votre classe, puis finalisez votre ticket dès que vous êtes prêt.
-              </p>
-              <div className="mt-4 flex flex-wrap gap-3">
-                <a
-                  href={buildWhatsAppShareUrl(
-                    event.eventName,
-                    `${completed.firstName} ${completed.lastName}`,
-                    completed.classLabel,
-                  )}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex min-h-10 items-center gap-2 border border-[#F7F5F0]/30 bg-white/10 px-4 py-2 text-xs font-medium text-[#F7F5F0] transition-[background-color,transform] duration-150 hover:bg-white/20 active:scale-[0.97]"
-                >
-                  <Share2 className="h-3.5 w-3.5" strokeWidth={1.5} />
-                  Partager sur WhatsApp
-                </a>
-                {event.ticketingEnabled && (
-                  <button
-                    type="button"
-                    onClick={() => onGoToTicket(completed.phone)}
-                    className="inline-flex min-h-10 items-center gap-2 bg-[#F7F5F0] px-4 py-2 text-xs font-semibold text-[#13294B] transition-[transform,opacity] duration-150 hover:opacity-90 active:scale-[0.97]"
-                  >
-                    Prendre mon ticket Wave
-                    <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  </button>
-                )}
-              </div>
+
+              <button
+                type="button"
+                disabled={mutation.isPending}
+                onClick={handleFinalSubmit}
+                className="flex min-h-13 w-full items-center justify-center gap-2 bg-[#1D4ED8] px-5 py-3.5 text-sm font-bold text-white transition-[transform,background-color,opacity] duration-150 hover:bg-[#1E40AF] active:scale-[0.98] disabled:opacity-60"
+              >
+                <Download className="h-4 w-4" strokeWidth={2} />
+                {mutation.isPending
+                  ? 'Enregistrement & export HD...'
+                  : 'Enregistrer & Télécharger mon affiche HD'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setStep(2)}
+                className="flex min-h-10 w-full items-center justify-center gap-1.5 text-xs font-semibold text-[#575A63] hover:text-[#111318]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Modifier ma photo ou mon recadrage
+              </button>
+
+              {completed && (
+                <div className="border border-[#13294B] bg-[#13294B] p-5 text-white">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#D6A84F] uppercase">
+                    <Check className="h-4 w-4" strokeWidth={2.5} />
+                    Affiche enregistrée · {completed.registrationCode}
+                  </div>
+                  <p className="mt-2 text-xs leading-relaxed text-[#DCE4F0]">
+                    Mettez-la en statut WhatsApp pour motiver votre classe, puis finalisez votre ticket Wave en 3 étapes rapides !
+                  </p>
+                  <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
+                    <a
+                      href={buildWhatsAppShareUrl(
+                        event.eventName,
+                        `${completed.firstName} ${completed.lastName}`,
+                        completed.classLabel,
+                      )}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex min-h-11 flex-1 items-center justify-center gap-2 border border-white/30 bg-white/10 px-4 text-xs font-semibold text-white"
+                    >
+                      <Share2 className="h-4 w-4" />
+                      Partager sur WhatsApp
+                    </a>
+                    {event.ticketingEnabled && (
+                      <button
+                        type="button"
+                        onClick={() => onGoToTicket(completed.phone)}
+                        className="flex min-h-11 flex-1 items-center justify-center gap-2 bg-[#D6A84F] px-4 text-xs font-bold text-[#0B1B34]"
+                      >
+                        <Sparkles className="h-4 w-4" />
+                        Prendre mon ticket Wave
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
 
-        {/* Right column: Live Interactive 4:5 Poster Preview */}
-        <div className="flex flex-col items-center justify-center bg-[#EFECE5] p-6 sm:p-10 lg:col-span-6">
-          <div className="mb-3 flex w-full max-w-[420px] items-center justify-between font-mono text-[11px] text-[#575A63] uppercase">
-            <span>Aperçu temps réel · 1080×1350</span>
-            <span>Format Statut WhatsApp / IG</span>
+        {/* Right (and below on mobile for steps 2 & 3): Live Interactive HD Preview */}
+        <div
+          className={`flex flex-col items-center border border-[#DCD7CC] bg-[#EFECE5] p-4 sm:p-6 lg:col-span-6 ${
+            step === 1 ? 'hidden lg:flex' : 'flex'
+          }`}
+        >
+          <div className="mb-3 flex w-full max-w-[390px] items-center justify-between text-[11px] font-semibold text-[#575A63] uppercase">
+            <span>Aperçu HD · 1080×1350</span>
+            <span>Statut WhatsApp / IG</span>
           </div>
           <div
-            className={`w-full max-w-[420px] overflow-hidden border border-[#CFCAC0] bg-[#13294B] shadow-sm select-none ${
+            className={`w-full max-w-[390px] touch-none overflow-hidden border border-[#CFCAC0] bg-[#0B1B34] shadow-md select-none ${
               photoImg ? 'cursor-grab active:cursor-grabbing' : ''
             }`}
             onMouseDown={(e) => startDrag(e.clientX, e.clientY)}
@@ -443,9 +565,6 @@ export function PosterStudio({
           >
             <canvas ref={canvasRef} className="block h-auto w-full" />
           </div>
-          <p className="mt-3 max-w-[420px] text-center text-xs text-[#575A63]">
-            Votre photo sera également reprise automatiquement sur votre E-Billet nominatif pour éviter toute usurpation le jour J.
-          </p>
         </div>
       </div>
     </section>

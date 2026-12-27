@@ -51,6 +51,7 @@ export const PaymentSchema = z.object({
   amount: z.number(),
   status: z.enum(['PENDING', 'APPROVED', 'REJECTED']),
   waveTransactionId: z.string().optional(),
+  wavePayerPhone: z.string().optional(),
   note: z.string().optional(),
   rejectionReason: z.string().optional(),
   reviewedAt: z.string().nullable().optional(),
