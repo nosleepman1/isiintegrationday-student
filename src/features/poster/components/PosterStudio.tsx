@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
   Camera,
   Check,
   Download,
+  GraduationCap,
+  Phone,
   RotateCcw,
   Share2,
   Sparkles,
+  User,
+  ZoomIn,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { EventSettings, Participant } from '@/features/event/schemas/event.schema';
@@ -30,7 +35,7 @@ interface PosterStudioProps {
 const STEPS = [
   { id: 1, label: 'Identité' },
   { id: 2, label: 'Photo' },
-  { id: 3, label: 'Modèle' },
+  { id: 3, label: 'Modèle HD' },
 ] as const;
 
 export function PosterStudio({
@@ -38,11 +43,13 @@ export function PosterStudio({
   onRegistered,
   onGoToTicket,
 }: PosterStudioProps) {
+  const shouldReduceMotion = useReducedMotion();
   const queryClient = useQueryClient();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [direction, setDirection] = useState(1);
   const [themeId, setThemeId] = useState<PosterThemeId>('prestige');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -107,15 +114,20 @@ export function PosterStudio({
       onRegistered(res.participant);
       void queryClient.invalidateQueries({ queryKey: eventKeys.all });
       downloadCanvas(res.participant.firstName, res.participant.lastName);
-      toast.success('Affiche téléchargée !');
+      toast.success('Votre affiche HD « J\'Y SERAI ! » est prête !');
     },
     onError: (err: Error) => toast.error(err.message),
   });
 
+  function switchStep(next: 1 | 2 | 3) {
+    setDirection(next > step ? 1 : -1);
+    setStep(next);
+  }
+
   function handleFileChange(file?: File) {
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
-      toast.error('Max 5 Mo');
+      toast.error('Image trop lourde (max 5 Mo)');
       return;
     }
     setPhotoFile(file);
@@ -151,22 +163,20 @@ export function PosterStudio({
       toast.error('Numéro WhatsApp invalide');
       return;
     }
-    setStep(2);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    switchStep(2);
   }
 
   function goNextFromStep2() {
     if (!photoFile) {
-      toast.error('Ajoutez votre photo');
+      toast.error('Ajoutez votre photo pour continuer');
       return;
     }
-    setStep(3);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    switchStep(3);
   }
 
   function handleFinalSubmit() {
     if (!photoFile) {
-      setStep(2);
+      switchStep(2);
       return;
     }
     const fd = new FormData();
@@ -192,8 +202,14 @@ export function PosterStudio({
     setOffset({ x: dx, y: dy });
   }
 
+  const slideVariants = {
+    enter: (dir: number) => (shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: dir * 22 }),
+    center: { opacity: 1, x: 0 },
+    exit: (dir: number) => (shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: dir * -22 }),
+  };
+
   return (
-    <section aria-label="Affiche J'y serai" className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+    <section aria-label="Studio Affiche J'y serai" className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
       <input
         ref={fileInputRef}
         type="file"
@@ -202,271 +218,367 @@ export function PosterStudio({
         onChange={(e) => handleFileChange(e.target.files?.[0])}
       />
 
-      {/* Form Card */}
-      <div className="border border-[#DCD7CC] bg-white p-4 sm:p-6 lg:col-span-6">
-        {/* Compact Stepper */}
-        <div className="mb-4">
-          <div className="flex items-center justify-between">
-            <h1 className="text-base font-extrabold text-[#111318]">J&apos;y serai · ISI 2026</h1>
-            <span className="text-xs font-bold text-[#13294B] tabular-nums">{step}/3</span>
+      {/* Elevated Animated Multi-Step Card */}
+      <div className="overflow-hidden rounded-3xl border border-[#E2E8F0] bg-white p-5 shadow-[0_14px_40px_-14px_rgba(19,41,75,0.14)] sm:p-7 lg:col-span-6">
+        {/* Modern Animated Stepper */}
+        <div className="mb-6">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#1D4ED8]">
+                <Sparkles className="h-4 w-4" />
+              </span>
+              <div>
+                <h2 className="text-base font-extrabold text-[#0F172A]">
+                  Mon Affiche « J&apos;y serai ! »
+                </h2>
+                <p className="text-[11px] font-medium text-[#64748B]">
+                  Étape {step} sur 3 · {STEPS[step - 1].label}
+                </p>
+              </div>
+            </div>
+            <span className="rounded-full bg-[#F1F5F9] px-3 py-1 text-[11px] font-extrabold text-[#13294B] tabular-nums">
+              {Math.round((step / 3) * 100)}%
+            </span>
           </div>
-          <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+
+          <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+            <motion.div
+              className="h-full rounded-full bg-gradient-to-r from-[#13294B] via-[#1D4ED8] to-[#D6A84F]"
+              initial={false}
+              animate={{ width: `${(step / 3) * 100}%` }}
+              transition={{ type: 'spring', stiffness: 280, damping: 28 }}
+            />
+          </div>
+
+          <div className="mt-2.5 grid grid-cols-3 gap-2">
             {STEPS.map((s) => (
               <button
                 key={s.id}
                 type="button"
                 disabled={s.id > step}
                 onClick={() => {
-                  if (s.id < step) setStep(s.id);
+                  if (s.id < step) switchStep(s.id);
                 }}
-                className="text-left disabled:cursor-default"
+                className={`text-left text-[11px] font-bold transition-[color] duration-150 disabled:cursor-default ${
+                  step === s.id
+                    ? 'text-[#1D4ED8]'
+                    : step > s.id
+                      ? 'text-[#047857]'
+                      : 'text-[#94A3B8]'
+                }`}
               >
-                <div className={`h-1.5 w-full ${step >= s.id ? 'bg-[#13294B]' : 'bg-[#E6E1D6]'}`} />
-                <span
-                  className={`mt-1 block text-[10px] font-bold uppercase ${
-                    step === s.id ? 'text-[#13294B]' : 'text-[#8C8980]'
-                  }`}
-                >
-                  {s.label}
-                </span>
+                0{s.id}. {s.label}
               </button>
             ))}
           </div>
         </div>
 
-        {step === 1 && (
-          <div className="space-y-3.5">
-            <div>
-              <label htmlFor="jy-firstname" className="mb-1 block text-xs font-semibold text-[#3A3D45]">
-                Prénom
-              </label>
-              <input
-                id="jy-firstname"
-                type="text"
-                autoComplete="given-name"
-                value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
-                placeholder="Moussa"
-                className="h-12 w-full border border-[#CFCAC0] bg-[#FAF9F6] px-3.5 text-base text-[#111318] outline-none focus:border-[#1D4ED8] focus:bg-white"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="jy-lastname" className="mb-1 block text-xs font-semibold text-[#3A3D45]">
-                Nom
-              </label>
-              <input
-                id="jy-lastname"
-                type="text"
-                autoComplete="family-name"
-                value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
-                placeholder="Diop"
-                className="h-12 w-full border border-[#CFCAC0] bg-[#FAF9F6] px-3.5 text-base text-[#111318] outline-none focus:border-[#1D4ED8] focus:bg-white"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="jy-class" className="mb-1 block text-xs font-semibold text-[#3A3D45]">
-                Classe
-              </label>
-              <select
-                id="jy-class"
-                value={classCode}
-                onChange={(e) => setClassCode(e.target.value)}
-                className="h-12 w-full border border-[#CFCAC0] bg-[#FAF9F6] px-3 text-base text-[#111318] outline-none focus:border-[#1D4ED8] focus:bg-white"
-              >
-                {event.classes.map((cls) => (
-                  <option key={cls.code} value={cls.code}>
-                    {cls.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="jy-phone" className="mb-1 block text-xs font-semibold text-[#3A3D45]">
-                WhatsApp
-              </label>
-              <input
-                id="jy-phone"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="77 123 45 67"
-                className="h-12 w-full border border-[#CFCAC0] bg-[#FAF9F6] px-3.5 text-base font-medium tabular-nums outline-none focus:border-[#1D4ED8] focus:bg-white"
-              />
-            </div>
-
-            <button
-              type="button"
-              onClick={goNextFromStep1}
-              className="mt-1 flex min-h-12 w-full items-center justify-center gap-2 bg-[#13294B] text-sm font-bold text-white active:scale-[0.98]"
+        <AnimatePresence mode="wait" custom={direction}>
+          {step === 1 && (
+            <motion.div
+              key="step-1"
+              custom={direction}
+              variants={slideVariants}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="space-y-4"
             >
-              Suivant
-              <ArrowRight className="h-4 w-4" />
-            </button>
-          </div>
-        )}
-
-        {step === 2 && (
-          <div className="space-y-4">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="flex min-h-24 w-full flex-col items-center justify-center gap-1.5 border-2 border-dashed border-[#13294B]/40 bg-[#FAF9F6] p-4 text-center active:scale-[0.99]"
-            >
-              <Camera className="h-6 w-6 text-[#13294B]" />
-              <span className="text-sm font-bold text-[#111318]">
-                {photoImg ? 'Changer la photo' : 'Importer ma photo'}
-              </span>
-            </button>
-
-            {photoImg && (
-              <div className="flex items-center gap-3">
-                <input
-                  type="range"
-                  aria-label="Zoom"
-                  min={1}
-                  max={2.2}
-                  step={0.05}
-                  value={zoom}
-                  onChange={(e) => setZoom(Number(e.target.value))}
-                  className="h-2 flex-1 accent-[#13294B]"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setZoom(1);
-                    setOffset({ x: 0, y: 0 });
-                  }}
-                  aria-label="Recentrer"
-                  className="inline-flex h-10 w-10 items-center justify-center border border-[#CFCAC0] text-[#13294B]"
-                >
-                  <RotateCcw className="h-4 w-4" />
-                </button>
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => setStep(1)}
-                className="flex min-h-12 items-center justify-center gap-1 border border-[#CFCAC0] text-sm font-semibold text-[#3A3D45]"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                Retour
-              </button>
-              <button
-                type="button"
-                onClick={goNextFromStep2}
-                className="flex min-h-12 items-center justify-center gap-1 bg-[#13294B] text-sm font-bold text-white"
-              >
-                Suivant
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {step === 3 && (
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-2">
-              {POSTER_THEMES.map((t) => {
-                const active = themeId === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setThemeId(t.id)}
-                    className={`flex items-center gap-2.5 border p-2.5 text-left transition-[border-color,background-color] duration-150 active:scale-[0.98] ${
-                      active
-                        ? 'border-[#13294B] bg-[#13294B] text-white'
-                        : 'border-[#DCD7CC] bg-[#FAF9F6] text-[#111318]'
-                    }`}
-                  >
-                    <span
-                      className="flex h-7 w-7 shrink-0 items-center justify-center border border-black/15"
-                      style={{ backgroundColor: t.swatchBg }}
-                    >
-                      <span
-                        className="h-2.5 w-2.5 rounded-full"
-                        style={{ backgroundColor: t.swatchAccent }}
-                      />
-                    </span>
-                    <span className="truncate text-xs font-bold">{t.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="grid grid-cols-3 gap-2.5">
-              <button
-                type="button"
-                onClick={() => setStep(2)}
-                className="flex min-h-12 items-center justify-center gap-1 border border-[#CFCAC0] text-sm font-semibold text-[#3A3D45]"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                Retour
-              </button>
-              <button
-                type="button"
-                disabled={mutation.isPending}
-                onClick={handleFinalSubmit}
-                className="col-span-2 flex min-h-12 items-center justify-center gap-2 bg-[#1D4ED8] px-4 text-sm font-bold text-white active:scale-[0.98] disabled:opacity-60"
-              >
-                <Download className="h-4 w-4" />
-                {mutation.isPending ? 'Export...' : 'Télécharger HD'}
-              </button>
-            </div>
-
-            {completed && (
-              <div className="flex flex-col gap-2 border border-[#13294B] bg-[#13294B] p-3.5 text-white">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-[#D6A84F]">
-                  <Check className="h-4 w-4" />
-                  Enregistré · {completed.registrationCode}
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="jy-firstname" className="mb-1.5 block text-xs font-bold text-[#334155]">
+                    Prénom
+                  </label>
+                  <div className="relative">
+                    <User className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
+                    <input
+                      id="jy-firstname"
+                      type="text"
+                      autoComplete="given-name"
+                      value={firstName}
+                      onChange={(e) => setFirstName(e.target.value)}
+                      placeholder="Ex. Moussa"
+                      className="h-12 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] pr-3.5 pl-10 text-base text-[#0F172A] outline-none transition-[border-color,background-color,box-shadow] duration-150 focus:border-[#1D4ED8] focus:bg-white focus:ring-4 focus:ring-[#1D4ED8]/10"
+                    />
+                  </div>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <a
-                    href={buildWhatsAppShareUrl(
-                      event.eventName,
-                      `${completed.firstName} ${completed.lastName}`,
-                      completed.classLabel,
-                    )}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex min-h-10 items-center justify-center gap-1.5 border border-white/30 bg-white/10 text-xs font-semibold text-white"
+                <div>
+                  <label htmlFor="jy-lastname" className="mb-1.5 block text-xs font-bold text-[#334155]">
+                    Nom
+                  </label>
+                  <input
+                    id="jy-lastname"
+                    type="text"
+                    autoComplete="family-name"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    placeholder="Ex. Diop"
+                    className="h-12 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 text-base text-[#0F172A] outline-none transition-[border-color,background-color,box-shadow] duration-150 focus:border-[#1D4ED8] focus:bg-white focus:ring-4 focus:ring-[#1D4ED8]/10"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="jy-class" className="mb-1.5 block text-xs font-bold text-[#334155]">
+                  Classe / Filière
+                </label>
+                <div className="relative">
+                  <GraduationCap className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
+                  <select
+                    id="jy-class"
+                    value={classCode}
+                    onChange={(e) => setClassCode(e.target.value)}
+                    className="h-12 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] pr-3.5 pl-10 text-base text-[#0F172A] outline-none transition-[border-color,background-color,box-shadow] duration-150 focus:border-[#1D4ED8] focus:bg-white focus:ring-4 focus:ring-[#1D4ED8]/10"
                   >
-                    <Share2 className="h-3.5 w-3.5" />
-                    WhatsApp
-                  </a>
-                  {event.ticketingEnabled && (
+                    {event.classes.map((cls) => (
+                      <option key={cls.code} value={cls.code}>
+                        {cls.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="jy-phone" className="mb-1.5 block text-xs font-bold text-[#334155]">
+                  Numéro WhatsApp
+                </label>
+                <div className="relative">
+                  <Phone className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
+                  <input
+                    id="jy-phone"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="77 123 45 67"
+                    className="h-12 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] pr-3.5 pl-10 text-base font-medium tabular-nums outline-none transition-[border-color,background-color,box-shadow] duration-150 focus:border-[#1D4ED8] focus:bg-white focus:ring-4 focus:ring-[#1D4ED8]/10"
+                  />
+                </div>
+              </div>
+
+              <motion.button
+                whileTap={{ scale: 0.97 }}
+                type="button"
+                onClick={goNextFromStep1}
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F2342] to-[#1D4ED8] px-5 text-sm font-bold text-white shadow-[0_10px_24px_-8px_rgba(29,78,216,0.55)] transition-[opacity] duration-150 hover:opacity-95"
+              >
+                Continuer vers ma photo
+                <ArrowRight className="h-4 w-4" />
+              </motion.button>
+            </motion.div>
+          )}
+
+          {step === 2 && (
+            <motion.div
+              key="step-2"
+              custom={direction}
+              variants={slideVariants}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="space-y-4"
+            >
+              <motion.button
+                whileTap={{ scale: 0.98 }}
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="flex min-h-28 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#1D4ED8]/40 bg-gradient-to-b from-[#EFF6FF] to-[#F8FAFC] p-5 text-center transition-[border-color] duration-150 hover:border-[#1D4ED8]"
+              >
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#1D4ED8] text-white shadow-sm">
+                  <Camera className="h-6 w-6" />
+                </span>
+                <span className="text-sm font-extrabold text-[#0F172A]">
+                  {photoImg ? 'Changer ma photo portrait' : 'Importer ma photo portrait'}
+                </span>
+                <span className="text-[11px] font-medium text-[#64748B]">
+                  Galerie ou caméra · Recadrage tactile instantané
+                </span>
+              </motion.button>
+
+              {photoImg && (
+                <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
+                  <div className="flex items-center justify-between text-xs font-bold text-[#334155]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <ZoomIn className="h-4 w-4 text-[#1D4ED8]" />
+                      Zoom {Math.round(zoom * 100)}%
+                    </span>
                     <button
                       type="button"
-                      onClick={() => onGoToTicket(completed.phone)}
-                      className="flex min-h-10 items-center justify-center gap-1.5 bg-[#D6A84F] text-xs font-bold text-[#0B1B34]"
+                      onClick={() => {
+                        setZoom(1);
+                        setOffset({ x: 0, y: 0 });
+                      }}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-[#1D4ED8]"
                     >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      Ticket Wave
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Recentrer
                     </button>
-                  )}
+                  </div>
+                  <input
+                    type="range"
+                    aria-label="Zoom"
+                    min={1}
+                    max={2.2}
+                    step={0.05}
+                    value={zoom}
+                    onChange={(e) => setZoom(Number(e.target.value))}
+                    className="mt-2.5 h-2 w-full accent-[#1D4ED8]"
+                  />
                 </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => switchStep(1)}
+                  className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-[#CBD5E1] text-sm font-bold text-[#334155] active:scale-[0.97]"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  Retour
+                </button>
+                <motion.button
+                  whileTap={{ scale: 0.97 }}
+                  type="button"
+                  onClick={goNextFromStep2}
+                  className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0F2342] to-[#1D4ED8] text-sm font-bold text-white shadow-sm"
+                >
+                  Modèles HD
+                  <ArrowRight className="h-4 w-4" />
+                </motion.button>
               </div>
-            )}
-          </div>
-        )}
+            </motion.div>
+          )}
+
+          {step === 3 && (
+            <motion.div
+              key="step-3"
+              custom={direction}
+              variants={slideVariants}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="space-y-4"
+            >
+              <div className="grid grid-cols-2 gap-2.5">
+                {POSTER_THEMES.map((t) => {
+                  const active = themeId === t.id;
+                  return (
+                    <motion.button
+                      key={t.id}
+                      whileTap={{ scale: 0.97 }}
+                      type="button"
+                      onClick={() => setThemeId(t.id)}
+                      className={`flex items-center gap-2.5 rounded-2xl border-2 p-3 text-left transition-[border-color,background-color] duration-150 ${
+                        active
+                          ? 'border-[#1D4ED8] bg-[#EFF6FF]'
+                          : 'border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#CBD5E1]'
+                      }`}
+                    >
+                      <span
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-black/10 shadow-xs"
+                        style={{ backgroundColor: t.swatchBg }}
+                      >
+                        <span
+                          className="h-3.5 w-3.5 rounded-full"
+                          style={{ backgroundColor: t.swatchAccent }}
+                        />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-xs font-extrabold text-[#0F172A]">
+                          {t.label}
+                        </span>
+                        <span className="block truncate text-[10px] font-medium text-[#64748B]">
+                          {t.tag}
+                        </span>
+                      </span>
+                    </motion.button>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => switchStep(2)}
+                  className="flex min-h-12 items-center justify-center gap-1 rounded-xl border border-[#CBD5E1] text-sm font-bold text-[#334155]"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  Retour
+                </button>
+                <motion.button
+                  whileTap={{ scale: 0.97 }}
+                  type="button"
+                  disabled={mutation.isPending}
+                  onClick={handleFinalSubmit}
+                  className="col-span-2 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F2342] to-[#1D4ED8] px-4 text-sm font-bold text-white shadow-[0_10px_24px_-8px_rgba(29,78,216,0.55)] disabled:opacity-60"
+                >
+                  <Download className="h-4 w-4" />
+                  {mutation.isPending ? 'Création HD...' : 'Télécharger HD'}
+                </motion.button>
+              </div>
+
+              {completed && (
+                <motion.div
+                  initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.96 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="rounded-2xl bg-gradient-to-br from-[#0B1B34] to-[#173463] p-4 text-white"
+                >
+                  <div className="flex items-center gap-2 text-xs font-extrabold text-[#D6A84F]">
+                    <Check className="h-4 w-4" strokeWidth={2.5} />
+                    Affiche enregistrée · {completed.registrationCode}
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2.5">
+                    <a
+                      href={buildWhatsAppShareUrl(
+                        event.eventName,
+                        `${completed.firstName} ${completed.lastName}`,
+                        completed.classLabel,
+                      )}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-white/10 text-xs font-bold text-white"
+                    >
+                      <Share2 className="h-4 w-4" />
+                      WhatsApp
+                    </a>
+                    {event.ticketingEnabled && (
+                      <button
+                        type="button"
+                        onClick={() => onGoToTicket(completed.phone)}
+                        className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#D6A84F] text-xs font-extrabold text-[#0B1B34]"
+                      >
+                        <Sparkles className="h-4 w-4" />
+                        Ticket Wave
+                      </button>
+                    )}
+                  </div>
+                </motion.div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
-      {/* Live Preview (visible immediately on step 2 & 3 on mobile, always on desktop) */}
-      <div
-        className={`flex justify-center lg:col-span-6 ${
-          step === 1 ? 'hidden lg:flex' : 'flex'
-        }`}
+      {/* Live Preview Showcase Card */}
+      <motion.div
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, delay: 0.1 }}
+        className="flex flex-col items-center rounded-3xl border border-[#E2E8F0] bg-white p-4 shadow-[0_14px_40px_-14px_rgba(19,41,75,0.12)] sm:p-5 lg:col-span-6"
       >
+        <div className="mb-3 flex w-full max-w-[380px] items-center justify-between text-[11px] font-bold text-[#64748B]">
+          <span>Aperçu direct · HD 1080×1350</span>
+          <span className="rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[10px] font-extrabold text-[#1D4ED8]">
+            {POSTER_THEMES.find((t) => t.id === themeId)?.label}
+          </span>
+        </div>
         <div
-          className={`w-full max-w-[380px] touch-none overflow-hidden border border-[#CFCAC0] bg-[#0B1B34] shadow-sm select-none ${
+          className={`w-full max-w-[380px] touch-none overflow-hidden rounded-2xl border border-[#E2E8F0] bg-[#0B1B34] shadow-lg select-none ${
             photoImg ? 'cursor-grab active:cursor-grabbing' : ''
           }`}
           onMouseDown={(e) => startDrag(e.clientX, e.clientY)}
@@ -485,7 +597,7 @@ export function PosterStudio({
         >
           <canvas ref={canvasRef} className="block h-auto w-full" />
         </div>
-      </div>
+      </motion.div>
     </section>
   );
 }

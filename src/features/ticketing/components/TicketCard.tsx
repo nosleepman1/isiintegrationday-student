@@ -400,9 +400,9 @@ export function TicketCard({ ticket, event }: TicketCardProps) {
 
         {/* Realistic Ticket Perforation Line with Side Notches */}
         <div className="relative flex items-center" style={{ backgroundColor: st.stubBg }}>
-          <div className="-ml-3 h-6 w-6 rounded-full bg-[#F7F5F0]" />
+          <div className="-ml-3 h-6 w-6 rounded-full bg-[#F2F5FA]" />
           <div className="mx-2 flex-1 border-t-2 border-dashed border-[#CBD5E1]" />
-          <div className="-mr-3 h-6 w-6 rounded-full bg-[#F7F5F0]" />
+          <div className="-mr-3 h-6 w-6 rounded-full bg-[#F2F5FA]" />
         </div>
 
         {/* Scan Stub */}
