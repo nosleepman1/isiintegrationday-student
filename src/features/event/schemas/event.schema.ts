@@ -11,6 +11,7 @@ export const EventSettingsSchema = z.object({
   subtitle: z.string(),
   eventDate: z.string(),
   eventLocation: z.string(),
+  l1TicketPrice: z.number(),
   ticketPrice: z.number(),
   targetParticipants: z.number(),
   ticketingEnabled: z.boolean(),
@@ -83,3 +84,10 @@ export type PublicEventPayload = z.infer<typeof PublicEventPayloadSchema>;
 export type Participant = z.infer<typeof ParticipantSchema>;
 export type Payment = z.infer<typeof PaymentSchema>;
 export type Ticket = z.infer<typeof TicketSchema>;
+
+export function getPriceForLevel(event: EventSettings, level?: string): number {
+  if (level?.trim().toUpperCase() === 'L1' && event.l1TicketPrice > 0) {
+    return event.l1TicketPrice;
+  }
+  return event.ticketPrice;
+}
