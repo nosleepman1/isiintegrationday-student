@@ -739,18 +739,18 @@ export function TicketLookupSection({
           transition={{ duration: 0.25 }}
           className="space-y-4"
         >
-          {/* Verified Session Bar */}
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#047857]/25 bg-white px-4 py-3 text-xs">
-            <div className="flex min-w-0 items-center gap-2">
+          {/* Compact Verified Session Bar */}
+          <div className="mx-auto flex max-w-sm items-center justify-between gap-2 rounded-xl border border-[#047857]/25 bg-white px-3.5 py-2 text-xs">
+            <div className="flex min-w-0 items-center gap-1.5">
               <ShieldCheck className="h-4 w-4 shrink-0 text-[#047857]" />
               <span className="truncate font-bold text-[#041F4E] tabular-nums">
-                {activeDossier.participant.firstName} {activeDossier.participant.lastName} · {activeDossier.participant.phone}
+                {activeDossier.participant.phone}
               </span>
             </div>
             <button
               type="button"
               onClick={() => logoutMut.mutate()}
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#D4D6DC] px-2.5 py-1.5 text-[11px] font-bold text-[#475569] hover:text-[#041F4E]"
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#D4D6DC] px-2 py-1 text-[11px] font-bold text-[#475569] hover:text-[#041F4E]"
             >
               <LogOut className="h-3.5 w-3.5" />
               Quitter

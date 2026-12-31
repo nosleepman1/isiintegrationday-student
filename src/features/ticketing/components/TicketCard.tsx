@@ -1,56 +1,8 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { CheckCircle2, Download, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, Download } from 'lucide-react';
 import type { EventSettings, Ticket } from '@/features/event/schemas/event.schema';
-import { resolveMediaUrl } from '@/shared/api/client';
-import { formatDateTime, formatFCFA } from '@/shared/lib/format';
-
-type ReceiptStyleId = 'prestige' | 'editorial' | 'nocturne';
-
-const RECEIPT_STYLES: Record<
-  ReceiptStyleId,
-  {
-    label: string;
-    headerBg: string;
-    headerAccent: string;
-    bodyBg: string;
-    ink: string;
-    muted: string;
-    border: string;
-    stubBg: string;
-  }
-> = {
-  prestige: {
-    label: 'ISI Officiel',
-    headerBg: '#041F4E',
-    headerAccent: '#F2B138',
-    bodyBg: '#FFFFFF',
-    ink: '#041F4E',
-    muted: '#575A63',
-    border: '#041F4E',
-    stubBg: '#F8FAFC',
-  },
-  editorial: {
-    label: 'Papier Chic',
-    headerBg: '#111318',
-    headerAccent: '#F5F2EB',
-    bodyBg: '#FAF8F4',
-    ink: '#111318',
-    muted: '#575A63',
-    border: '#111318',
-    stubBg: '#F0ECE3',
-  },
-  nocturne: {
-    label: 'Gala Or',
-    headerBg: '#0B0D12',
-    headerAccent: '#DFB459',
-    bodyBg: '#141720',
-    ink: '#F7F5F0',
-    muted: '#A3A8B3',
-    border: '#DFB459',
-    stubBg: '#0E1118',
-  },
-};
+import { formatFCFA } from '@/shared/lib/format';
 
 interface TicketCardProps {
   ticket: Ticket;
@@ -59,19 +11,18 @@ interface TicketCardProps {
 }
 
 export function TicketCard({ ticket, event, isPreview = false }: TicketCardProps) {
-  const [styleId, setStyleId] = useState<ReceiptStyleId>('prestige');
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [downloading, setDownloading] = useState(false);
 
-  const st = RECEIPT_STYLES[styleId];
+  const isUsed = ticket.status === 'USED';
 
   useEffect(() => {
     let active = true;
     void QRCode.toDataURL(ticket.qrPayload, {
-      width: 360,
-      margin: 2,
+      width: 340,
+      margin: 1,
       errorCorrectionLevel: 'H',
-      color: { dark: '#0B1B34', light: '#FFFFFF' },
+      color: { dark: '#041F4E', light: '#FFFFFF' },
     }).then((url) => {
       if (active) setQrDataUrl(url);
     });
@@ -84,185 +35,134 @@ export function TicketCard({ ticket, event, isPreview = false }: TicketCardProps
     setDownloading(true);
     try {
       const canvas = document.createElement('canvas');
-      const W = 900;
-      const H = 1440;
+      const W = 820;
+      const H = 1040;
       canvas.width = W;
       canvas.height = H;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      // Outer backdrop
-      ctx.fillStyle = '#EAE6DC';
+      // Clean milky backdrop
+      ctx.fillStyle = '#F4F4F1';
       ctx.fillRect(0, 0, W, H);
 
-      const cardX = 48;
-      const cardY = 48;
-      const cardW = W - 96;
-      const cardH = H - 96;
-      const notchY = 890;
+      const cardX = 40;
+      const cardY = 40;
+      const cardW = W - 80;
+      const cardH = H - 80;
+      const notchY = 480;
 
       // Card body
-      ctx.fillStyle = st.bodyBg;
+      ctx.fillStyle = '#FFFFFF';
       drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 28);
       ctx.fill();
 
-      // Header band
+      // Solid ISI Navy header band (no logo box)
       ctx.save();
-      drawRoundedRect(ctx, cardX, cardY, cardW, 280, 28);
+      drawRoundedRect(ctx, cardX, cardY, cardW, 175, 28);
       ctx.clip();
-      ctx.fillStyle = st.headerBg;
-      ctx.fillRect(cardX, cardY, cardW, 280);
-      ctx.fillStyle = st.headerAccent;
-      ctx.fillRect(cardX, cardY + 272, cardW, 8);
+      ctx.fillStyle = '#041F4E';
+      ctx.fillRect(cardX, cardY, cardW, 175);
+      ctx.fillStyle = '#F2B138';
+      ctx.fillRect(cardX, cardY + 168, cardW, 7);
       ctx.restore();
 
-      // Header typography + Real Groupe ISI Logo
-      const logoImg = await loadOptionalImage('/isi-logo.png');
-      let titleOffsetX = cardX + 44;
-      if (logoImg) {
-        ctx.fillStyle = '#FFFFFF';
-        drawRoundedRect(ctx, cardX + 44, cardY + 38, 76, 76, 14);
-        ctx.fill();
-        ctx.drawImage(logoImg, cardX + 50, cardY + 44, 64, 64);
-        titleOffsetX = cardX + 138;
-      }
-
-      ctx.fillStyle = st.headerAccent;
-      ctx.font = '700 18px "Montserrat", sans-serif';
       ctx.textAlign = 'left';
+      ctx.fillStyle = '#F2B138';
+      ctx.font = '800 17px "Montserrat", sans-serif';
       ctx.fillText(
-        isPreview ? 'SPÉCIMEN · REÇU & PASS OFFICIEL' : 'REÇU & PASS OFFICIEL · ISI KEUR MASSAR',
-        titleOffsetX,
-        cardY + 66,
+        isPreview ? 'SPÉCIMEN · PASS OFFICIEL' : 'PASS OFFICIEL · ISI 2026',
+        cardX + 40,
+        cardY + 52,
       );
 
       ctx.textAlign = 'right';
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = '700 22px "Montserrat", sans-serif';
-      ctx.fillText(ticket.ticketCode, cardX + cardW - 44, cardY + 66);
+      ctx.font = '800 22px "Montserrat", sans-serif';
+      ctx.fillText(ticket.ticketCode, cardX + cardW - 40, cardY + 52);
 
       ctx.textAlign = 'left';
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = '800 38px "Montserrat", sans-serif';
-      ctx.fillText(event.eventName, titleOffsetX, cardY + 114);
+      ctx.font = '800 32px "Montserrat", sans-serif';
+      ctx.fillText(event.eventName, cardX + 40, cardY + 104);
 
-      ctx.fillStyle = 'rgba(255,255,255,0.78)';
-      ctx.font = '600 19px "Montserrat", sans-serif';
-      ctx.fillText(event.subtitle, cardX + 44, cardY + 178);
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      ctx.font = '600 18px "Montserrat", sans-serif';
+      ctx.fillText(event.eventDate, cardX + 40, cardY + 142);
 
-      // Status pill in header
-      const isUsed = ticket.status === 'USED';
+      // Compact status badge right
       ctx.fillStyle = isUsed ? '#B45309' : '#047857';
-      drawRoundedRect(ctx, cardX + 44, cardY + 212, 290, 40, 20);
+      drawRoundedRect(ctx, cardX + cardW - 230, cardY + 114, 190, 36, 18);
       ctx.fill();
+      ctx.textAlign = 'center';
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = '700 17px "Montserrat", sans-serif';
-      ctx.fillText(isUsed ? 'DÉJÀ SCANNÉ' : 'PASS VALIDE · 1 ENTRÉE', cardX + 68, cardY + 238);
+      ctx.font = '800 15px "Montserrat", sans-serif';
+      ctx.fillText(isUsed ? 'DÉJÀ SCANNÉ' : 'VALIDE · 1 ENTRÉE', cardX + cardW - 135, cardY + 137);
 
-      // Attendee photo + identity
-      const avatarX = cardX + 44;
-      const avatarY = cardY + 324;
-      const avatarSize = 144;
-      let avatarImg: HTMLImageElement | null = null;
-      if (ticket.participantPhotoUrl) {
-        avatarImg = await loadOptionalImage(resolveMediaUrl(ticket.participantPhotoUrl));
-      }
-
-      ctx.save();
-      drawRoundedRect(ctx, avatarX, avatarY, avatarSize, avatarSize, 20);
-      ctx.clip();
-      ctx.fillStyle = '#13294B';
-      ctx.fillRect(avatarX, avatarY, avatarSize, avatarSize);
-      if (avatarImg) {
-        const r = avatarImg.width / avatarImg.height;
-        const dw = r > 1 ? avatarSize * r : avatarSize;
-        const dh = r > 1 ? avatarSize : avatarSize / r;
-        ctx.drawImage(
-          avatarImg,
-          avatarX + (avatarSize - dw) / 2,
-          avatarY + (avatarSize - dh) / 2,
-          dw,
-          dh,
-        );
-      } else {
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = '800 40px "Montserrat", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('ISI', avatarX + avatarSize / 2, avatarY + 88);
-      }
-      ctx.restore();
-
-      const infoX = avatarX + avatarSize + 32;
+      // Clean attendee identity (no photo)
       ctx.textAlign = 'left';
-      ctx.fillStyle = st.muted;
-      ctx.font = '700 16px "Montserrat", sans-serif';
-      ctx.fillText('TITULAIRE DU BILLET', infoX, avatarY + 26);
+      ctx.fillStyle = '#64748B';
+      ctx.font = '700 15px "Montserrat", sans-serif';
+      ctx.fillText('TITULAIRE', cardX + 40, cardY + 232);
 
-      ctx.fillStyle = st.ink;
-      ctx.font = '800 34px "Montserrat", sans-serif';
-      ctx.fillText(ticket.participantName, infoX, avatarY + 72);
+      ctx.fillStyle = '#041F4E';
+      ctx.font = '800 36px "Montserrat", sans-serif';
+      ctx.fillText(ticket.participantName, cardX + 40, cardY + 278);
 
-      ctx.fillStyle = st.headerAccent === '#F5F2EB' ? '#13294B' : st.headerAccent;
+      ctx.fillStyle = '#1863DC';
       ctx.font = '700 22px "Montserrat", sans-serif';
-      ctx.fillText(ticket.participantClass, infoX, avatarY + 110);
+      ctx.fillText(ticket.participantClass, cardX + 40, cardY + 314);
 
-      ctx.fillStyle = st.muted;
+      ctx.fillStyle = '#475569';
       ctx.font = '600 19px "Montserrat", sans-serif';
-      ctx.fillText(ticket.participantPhone, infoX, avatarY + 142);
+      ctx.fillText(ticket.participantPhone, cardX + 40, cardY + 348);
 
-      // Receipt Data Grid (2x2)
-      const gridY = cardY + 516;
-      const drawCell = (label: string, val: string, x: number, y: number) => {
-        ctx.fillStyle = st.muted;
-        ctx.font = '700 15px "Montserrat", sans-serif';
-        ctx.fillText(label, x, y);
-        ctx.fillStyle = st.ink;
-        ctx.font = '700 23px "Montserrat", sans-serif';
-        ctx.fillText(val, x, y + 34);
-      };
-      drawCell('DATE & HEURE', event.eventDate, cardX + 44, gridY);
-      drawCell('MONTANT PAYÉ', formatFCFA(ticket.amount), cardX + 450, gridY);
-      drawCell('LIEU', event.eventLocation.slice(0, 32), cardX + 44, gridY + 110);
-      drawCell(
-        'CANAL DE PAIEMENT',
-        ticket.paymentMethod === 'CASH' ? 'ESPÈCES (GUICHET)' : 'WAVE SÉNÉGAL',
-        cardX + 450,
-        gridY + 110,
+      // Compact bottom meta row before perforation
+      ctx.fillStyle = '#64748B';
+      ctx.font = '700 14px "Montserrat", sans-serif';
+      ctx.fillText('MONTANT', cardX + 40, cardY + 408);
+      ctx.fillText('PAIEMENT', cardX + 360, cardY + 408);
+
+      ctx.fillStyle = '#041F4E';
+      ctx.font = '800 24px "Montserrat", sans-serif';
+      ctx.fillText(formatFCFA(ticket.amount), cardX + 40, cardY + 440);
+      ctx.fillText(
+        ticket.paymentMethod === 'CASH' ? 'Espèces (Guichet)' : 'Wave Sénégal',
+        cardX + 360,
+        cardY + 440,
       );
-      drawCell('ÉMIS LE', formatDateTime(ticket.issuedAt), cardX + 44, gridY + 220);
-      drawCell('RÉFÉRENCE REÇU', ticket.ticketCode, cardX + 450, gridY + 220);
 
       // Stub background below perforation
       ctx.save();
       drawRoundedRect(ctx, cardX, notchY, cardW, cardY + cardH - notchY, 28);
       ctx.clip();
-      ctx.fillStyle = st.stubBg;
+      ctx.fillStyle = '#F8FAFC';
       ctx.fillRect(cardX, notchY, cardW, cardY + cardH - notchY);
       ctx.restore();
 
-      // Perforated dashed line + realistic cut-out notches
+      // Perforation line + notches
       ctx.setLineDash([12, 10]);
-      ctx.strokeStyle = st.muted;
+      ctx.strokeStyle = '#CBD5E1';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(cardX + 32, notchY);
-      ctx.lineTo(cardX + cardW - 32, notchY);
+      ctx.moveTo(cardX + 30, notchY);
+      ctx.lineTo(cardX + cardW - 30, notchY);
       ctx.stroke();
       ctx.setLineDash([]);
 
-      ctx.fillStyle = '#EAE6DC';
+      ctx.fillStyle = '#F4F4F1';
       ctx.beginPath();
-      ctx.arc(cardX, notchY, 24, 0, Math.PI * 2);
-      ctx.arc(cardX + cardW, notchY, 24, 0, Math.PI * 2);
+      ctx.arc(cardX, notchY, 22, 0, Math.PI * 2);
+      ctx.arc(cardX + cardW, notchY, 22, 0, Math.PI * 2);
       ctx.fill();
 
-      // QR Code inside white card in stub
+      // QR Code
       if (qrDataUrl) {
         const qrImg = await loadOptionalImage(qrDataUrl);
         if (qrImg) {
-          const qs = 320;
+          const qs = 340;
           const qx = (W - qs) / 2;
-          const qy = notchY + 52;
+          const qy = notchY + 46;
           ctx.fillStyle = '#FFFFFF';
           drawRoundedRect(ctx, qx - 16, qy - 16, qs + 32, qs + 32, 18);
           ctx.fill();
@@ -271,16 +171,12 @@ export function TicketCard({ ticket, event, isPreview = false }: TicketCardProps
       }
 
       ctx.textAlign = 'center';
-      ctx.fillStyle = st.ink;
-      ctx.font = '700 18px "Montserrat", sans-serif';
-      ctx.fillText(ticket.qrPayload, W / 2, notchY + 430);
-
-      ctx.fillStyle = st.muted;
-      ctx.font = '600 15px "Montserrat", sans-serif';
-      ctx.fillText('PRÉSENTEZ CE PASS À L’ENTRÉE · USAGE UNIQUE ANTI-DOUBLON', W / 2, notchY + 464);
+      ctx.fillStyle = '#64748B';
+      ctx.font = '700 16px "Montserrat", sans-serif';
+      ctx.fillText('PRÉSENTEZ CE QR CODE À L’ENTRÉE · USAGE UNIQUE', W / 2, notchY + 455);
 
       const a = document.createElement('a');
-      a.download = `recu-pass-${ticket.ticketCode}.png`;
+      a.download = `pass-isi-${ticket.ticketCode}.png`;
       a.href = canvas.toDataURL('image/png', 1.0);
       a.click();
     } finally {
@@ -289,156 +185,75 @@ export function TicketCard({ ticket, event, isPreview = false }: TicketCardProps
   }
 
   return (
-    <div className="mx-auto max-w-md space-y-4">
-      {/* Receipt Style Switcher */}
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-bold tracking-wider text-[#575A63] uppercase">
-          Style du reçu / pass
-        </span>
-        <div className="flex gap-1.5">
-          {(Object.keys(RECEIPT_STYLES) as ReceiptStyleId[]).map((id) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setStyleId(id)}
-              className={`px-2.5 py-1 text-[11px] font-semibold transition-[background-color,color] duration-150 ${
-                styleId === id
-                  ? 'bg-[#13294B] text-white'
-                  : 'border border-[#DCD7CC] bg-white text-[#3A3D45]'
-              }`}
-            >
-              {RECEIPT_STYLES[id].label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Boarding Pass Visual Card */}
-      <div
-        className="overflow-hidden rounded-2xl shadow-lg"
-        style={{ backgroundColor: st.bodyBg, border: `1px solid ${st.border}` }}
-      >
-        {/* Branded Header with Real Groupe ISI Logo */}
-        <div className="px-5 py-5 text-white" style={{ backgroundColor: st.headerBg }}>
+    <div className="mx-auto max-w-sm space-y-3">
+      {/* Ultra-Compact Zero-Scroll Ticket Card (No photo, no logo box) */}
+      <div className="overflow-hidden rounded-2xl border border-[#041F4E]/20 bg-white shadow-md">
+        {/* Compact Navy Header */}
+        <div className="bg-[#041F4E] px-4 py-3 text-white">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <img
-                src="/isi-logo.png"
-                alt="Groupe ISI"
-                className="h-9 w-9 shrink-0 rounded-lg bg-white p-1 object-contain"
-              />
-              <span
-                className="inline-flex items-center gap-1.5 text-[10px] font-bold tracking-[0.12em] uppercase"
-                style={{ color: st.headerAccent }}
-              >
-                <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2} />
-                {isPreview ? 'Spécimen · Pass Officiel' : 'Pass & Reçu Officiel'}
-              </span>
-            </div>
-            <span className="text-xs font-bold tabular-nums">{ticket.ticketCode}</span>
-          </div>
-          <h3 className="mt-2 text-xl font-extrabold leading-tight">{event.eventName}</h3>
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <span className="text-[11px] text-white/75">{event.eventDate}</span>
+            <span className="text-[10px] font-extrabold tracking-[0.12em] text-[#F2B138] uppercase">
+              {isPreview ? 'Spécimen Pass' : 'Pass Officiel ISI'}
+            </span>
             <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                ticket.status === 'USED' ? 'bg-[#B45309] text-white' : 'bg-[#047857] text-white'
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                isUsed ? 'bg-[#B45309] text-white' : 'bg-[#047857] text-white'
               }`}
             >
               <CheckCircle2 className="h-3 w-3" />
-              {ticket.status === 'USED' ? 'Déjà scanné' : 'Valide · 1 entrée'}
+              {isUsed ? 'Scanné' : 'Valide'}
+            </span>
+          </div>
+          <div className="mt-1 flex items-baseline justify-between gap-2">
+            <h3 className="truncate text-sm font-extrabold">{event.eventName}</h3>
+            <span className="shrink-0 text-xs font-extrabold text-[#F2B138] tabular-nums">
+              {ticket.ticketCode}
             </span>
           </div>
         </div>
+        <div className="h-1 w-full bg-[#F2B138]" />
 
-        {/* Gold Accent Bar */}
-        <div className="h-1 w-full" style={{ backgroundColor: st.headerAccent }} />
-
-        {/* Attendee Identity */}
-        <div className="p-5">
-          <div className="flex items-center gap-3.5">
-            {ticket.participantPhotoUrl ? (
-              <img
-                src={resolveMediaUrl(ticket.participantPhotoUrl)}
-                alt={ticket.participantName}
-                className="h-16 w-16 shrink-0 rounded-xl border-2 object-cover"
-                style={{ borderColor: st.headerAccent }}
-              />
-            ) : (
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-[#13294B] text-base font-extrabold text-white">
-                ISI
-              </div>
-            )}
+        {/* Compact Identity & Payment Strip */}
+        <div className="px-4 py-3">
+          <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-[10px] font-bold tracking-wider uppercase" style={{ color: st.muted }}>
-                Titulaire
-              </p>
-              <p className="truncate text-base font-extrabold" style={{ color: st.ink }}>
+              <p className="truncate text-base font-extrabold text-[#041F4E]">
                 {ticket.participantName}
               </p>
-              <p className="truncate text-xs font-bold text-[#1D4ED8]">{ticket.participantClass}</p>
-              <p className="text-[11px] font-medium tabular-nums" style={{ color: st.muted }}>
-                {ticket.participantPhone}
+              <p className="truncate text-xs font-bold text-[#1863DC]">
+                {ticket.participantClass}
+              </p>
+            </div>
+            <div className="shrink-0 text-right">
+              <p className="text-sm font-extrabold text-[#041F4E] tabular-nums">
+                {formatFCFA(ticket.amount)}
+              </p>
+              <p className="text-[10px] font-semibold text-[#64748B]">
+                {ticket.paymentMethod === 'CASH' ? 'Cash' : 'Wave'}
               </p>
             </div>
           </div>
-
-          {/* 2x2 Receipt Metadata Grid */}
-          <div className="mt-5 grid grid-cols-2 gap-3 border-t border-black/10 pt-4 text-xs">
-            <div>
-              <span className="block text-[10px] font-bold uppercase" style={{ color: st.muted }}>
-                Montant payé
-              </span>
-              <span className="mt-0.5 block font-extrabold tabular-nums" style={{ color: st.ink }}>
-                {formatFCFA(ticket.amount)}
-              </span>
-            </div>
-            <div>
-              <span className="block text-[10px] font-bold uppercase" style={{ color: st.muted }}>
-                Paiement
-              </span>
-              <span className="mt-0.5 block font-bold" style={{ color: st.ink }}>
-                {ticket.paymentMethod === 'CASH' ? 'Guichet Espèces' : 'Wave Sénégal'}
-              </span>
-            </div>
-            <div>
-              <span className="block text-[10px] font-bold uppercase" style={{ color: st.muted }}>
-                Lieu
-              </span>
-              <span className="mt-0.5 block truncate font-semibold" style={{ color: st.ink }}>
-                {event.eventLocation}
-              </span>
-            </div>
-            <div>
-              <span className="block text-[10px] font-bold uppercase" style={{ color: st.muted }}>
-                Émis le
-              </span>
-              <span className="mt-0.5 block font-semibold tabular-nums" style={{ color: st.ink }}>
-                {formatDateTime(ticket.issuedAt)}
-              </span>
-            </div>
+          <div className="mt-2 flex items-center justify-between border-t border-[#ECECE7] pt-2 text-[11px] font-semibold text-[#64748B]">
+            <span className="tabular-nums">{ticket.participantPhone}</span>
+            <span className="truncate">{event.eventDate}</span>
           </div>
         </div>
 
-        {/* Realistic Ticket Perforation Line with Side Notches */}
-        <div className="relative flex items-center" style={{ backgroundColor: st.stubBg }}>
-          <div className="-ml-3 h-6 w-6 rounded-full bg-[#F4F4F1]" />
+        {/* Perforation */}
+        <div className="relative flex items-center bg-[#F8FAFC]">
+          <div className="-ml-2.5 h-5 w-5 rounded-full bg-[#F4F4F1]" />
           <div className="mx-2 flex-1 border-t-2 border-dashed border-[#CBD5E1]" />
-          <div className="-mr-3 h-6 w-6 rounded-full bg-[#F4F4F1]" />
+          <div className="-mr-2.5 h-5 w-5 rounded-full bg-[#F4F4F1]" />
         </div>
 
-        {/* Scan Stub */}
-        <div className="flex flex-col items-center px-5 pt-4 pb-6" style={{ backgroundColor: st.stubBg }}>
+        {/* Compact QR Scan Zone */}
+        <div className="flex flex-col items-center bg-[#F8FAFC] px-4 pt-2.5 pb-4">
           {qrDataUrl && (
-            <div className="rounded-xl bg-white p-2.5 shadow-sm">
-              <img src={qrDataUrl} alt={`QR ${ticket.ticketCode}`} className="h-48 w-48" />
+            <div className="rounded-xl bg-white p-2 shadow-xs">
+              <img src={qrDataUrl} alt={`QR ${ticket.ticketCode}`} className="h-36 w-36" />
             </div>
           )}
-          <p className="mt-3 text-[11px] font-bold tracking-wider tabular-nums" style={{ color: st.ink }}>
-            {ticket.qrPayload}
-          </p>
-          <p className="mt-1 text-center text-[11px]" style={{ color: st.muted }}>
-            Pass nominatif à usage unique · Présentez ce QR code à l&apos;entrée
+          <p className="mt-2 text-center text-[10px] font-semibold text-[#64748B]">
+            Pass nominatif à usage unique · Présentez à l&apos;entrée
           </p>
         </div>
       </div>
@@ -447,10 +262,10 @@ export function TicketCard({ ticket, event, isPreview = false }: TicketCardProps
         type="button"
         disabled={downloading}
         onClick={() => void handleDownloadBoardingPassPNG()}
-        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#13294B] px-5 py-3 text-sm font-bold text-white transition-[transform,background-color] duration-150 hover:bg-[#1C3B6B] active:scale-[0.98] disabled:opacity-60"
+        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#041F4E] px-4 text-xs font-bold text-white transition-[transform,background-color] duration-150 hover:bg-[#1863DC] active:scale-[0.98] disabled:opacity-60"
       >
         <Download className="h-4 w-4" strokeWidth={2} />
-        {downloading ? 'Export du reçu HD...' : 'Télécharger mon Reçu / E-Billet (PNG)'}
+        {downloading ? 'Export PNG...' : 'Télécharger mon E-Billet (PNG)'}
       </button>
     </div>
   );
