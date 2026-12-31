@@ -14,7 +14,14 @@
   html {
     font-family: var(--font-sans);
     background-color: #F4F4F1;
-    scroll-behavior: smooth;
+    overflow-x: clip;
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    overflow-x: clip;
+    min-height: 100dvh;
   }
 
   h1, h2 {

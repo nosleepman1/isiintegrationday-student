@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
@@ -9,14 +10,17 @@ import {
   Clock,
   Copy,
   ExternalLink,
+  KeyRound,
   Phone,
   Search,
+  ShieldCheck,
   Upload,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import type { EventSettings } from '@/features/event/schemas/event.schema';
+import type { EventSettings, Participant } from '@/features/event/schemas/event.schema';
 import { formatDateTime, formatFCFA } from '@/shared/lib/format';
 import {
+  checkPhoneRegistered,
   lookupByPhone,
   submitWaveProof,
   type LookupResponse,
@@ -26,8 +30,8 @@ import { TicketCard } from './TicketCard';
 interface WavePaymentSectionProps {
   event: EventSettings;
   initialPhone: string;
-  onSubmitted: (phone: string) => void;
-  onGoToLookup: (phone: string) => void;
+  onSubmitted: (participant: Participant) => void;
+  onGoToLookup: (phone: string, lastName?: string) => void;
 }
 
 const WAVE_STEPS = [
@@ -59,7 +63,7 @@ export function WavePaymentSection({
   const [waveTxId, setWaveTxId] = useState('');
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [proofPreview, setProofPreview] = useState<string>('');
-  const [submittedPhone, setSubmittedPhone] = useState<string | null>(null);
+  const [submittedInfo, setSubmittedInfo] = useState<{ phone: string; lastName: string } | null>(null);
   const [checkingPhone, setCheckingPhone] = useState(false);
 
   useEffect(() => {
@@ -69,14 +73,15 @@ export function WavePaymentSection({
   function switchStep(next: 1 | 2 | 3) {
     setDirection(next > step ? 1 : -1);
     setStep(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   const mutation = useMutation({
     mutationFn: submitWaveProof,
     onSuccess: (res) => {
-      setSubmittedPhone(res.participant.phone);
+      setSubmittedInfo({ phone: res.participant.phone, lastName: res.participant.lastName });
       toast.success('Capture Wave envoyée !');
-      onSubmitted(res.participant.phone);
+      onSubmitted(res.participant);
     },
     onError: (err: Error) => {
       if (err.message.toLowerCase().includes('prénom')) {
@@ -112,10 +117,14 @@ export function WavePaymentSection({
     if (!profileKnown && !needsProfile) {
       setCheckingPhone(true);
       try {
-        const res = await lookupByPhone(phone.trim());
-        setProfileKnown(`${res.participant.firstName} ${res.participant.lastName}`);
-        setNeedsProfile(false);
-        switchStep(3);
+        const res = await checkPhoneRegistered(phone.trim());
+        if (res.registered) {
+          setProfileKnown('Profil reconnu');
+          setNeedsProfile(false);
+          switchStep(3);
+        } else {
+          setNeedsProfile(true);
+        }
         return;
       } catch {
         setNeedsProfile(true);
@@ -168,7 +177,7 @@ export function WavePaymentSection({
     );
   }
 
-  if (submittedPhone) {
+  if (submittedInfo) {
     return (
       <motion.div
         initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.97 }}
@@ -185,7 +194,7 @@ export function WavePaymentSection({
         <motion.button
           whileTap={{ scale: 0.98 }}
           type="button"
-          onClick={() => onGoToLookup(submittedPhone)}
+          onClick={() => onGoToLookup(submittedInfo.phone, submittedInfo.lastName)}
           className="mt-5 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#041F4E] text-sm font-bold text-white"
         >
           Suivre mon E-Billet
@@ -476,19 +485,27 @@ export function WavePaymentSection({
 interface TicketLookupSectionProps {
   event: EventSettings;
   initialPhone: string;
+  initialLastName: string;
   onGoToWave: (phone: string) => void;
 }
 
 export function TicketLookupSection({
   event,
   initialPhone,
+  initialLastName,
   onGoToWave,
 }: TicketLookupSectionProps) {
   const shouldReduceMotion = useReducedMotion();
-  const [phone, setPhone] = useState(initialPhone);
+  const [searchParams] = useSearchParams();
+  const urlPhone = searchParams.get('phone') ?? '';
+  const urlCode = searchParams.get('code') ?? '';
+
+  const [phone, setPhone] = useState(urlPhone || initialPhone);
+  const [verifier, setVerifier] = useState(urlCode || initialLastName);
   const [result, setResult] = useState<LookupResponse | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [showSample, setShowSample] = useState(false);
+  const autoQueriedRef = useRef(false);
 
   const sampleTicket = {
     id: 'sample',
@@ -507,14 +524,19 @@ export function TicketLookupSection({
   };
 
   useEffect(() => {
-    if (initialPhone) setPhone(initialPhone);
-  }, [initialPhone]);
+    if (!urlPhone && initialPhone) setPhone(initialPhone);
+  }, [initialPhone, urlPhone]);
+
+  useEffect(() => {
+    if (!urlCode && initialLastName) setVerifier(initialLastName);
+  }, [initialLastName, urlCode]);
 
   const mutation = useMutation({
     mutationFn: lookupByPhone,
     onSuccess: (data) => {
       setResult(data);
       setNotFound(false);
+      setShowSample(false);
     },
     onError: (err: Error) => {
       setResult(null);
@@ -523,10 +545,28 @@ export function TicketLookupSection({
     },
   });
 
+  useEffect(() => {
+    if (autoQueriedRef.current) return;
+    if (urlPhone && urlCode) {
+      autoQueriedRef.current = true;
+      mutation.mutate({ phone: urlPhone, code: urlCode });
+    }
+  }, [urlPhone, urlCode, mutation]);
+
   function handleSearch(e: React.FormEvent) {
     e.preventDefault();
-    if (!phone.trim()) return;
-    mutation.mutate(phone.trim());
+    const cleanPhone = phone.trim();
+    const cleanVerifier = verifier.trim();
+    if (!cleanPhone || !cleanVerifier) {
+      toast.error('Renseignez votre téléphone et votre nom de famille (ou code billet)');
+      return;
+    }
+    const looksLikeCode = /^(TKT|ISI)-/i.test(cleanVerifier);
+    mutation.mutate(
+      looksLikeCode
+        ? { phone: cleanPhone, code: cleanVerifier.toUpperCase() }
+        : { phone: cleanPhone, lastName: cleanVerifier },
+    );
   }
 
   return (
@@ -535,9 +575,17 @@ export function TicketLookupSection({
         onSubmit={handleSearch}
         className="space-y-3.5 rounded-2xl border border-[#E4E4DF] bg-white p-5 shadow-[0_8px_28px_-12px_rgba(4,31,78,0.1)] sm:p-6"
       >
-        <h2 className="text-base font-extrabold text-[#041F4E]">
-          Mon Reçu & Pass Officiel
-        </h2>
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h2 className="text-base font-extrabold text-[#041F4E]">
+              Mon Reçu & Pass Officiel
+            </h2>
+            <p className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-[#64748B]">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#047857]" />
+              Accès sécurisé par double vérification
+            </p>
+          </div>
+        </div>
         <div className="relative">
           <Phone className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
           <input
@@ -550,6 +598,17 @@ export function TicketLookupSection({
             className="h-12 w-full rounded-xl border border-[#D4D6DC] bg-[#FAF9F6] pr-4 pl-10 text-base font-medium tabular-nums outline-none focus:border-[#1863DC] focus:bg-white"
           />
         </div>
+        <div className="relative">
+          <KeyRound className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
+          <input
+            type="text"
+            required
+            value={verifier}
+            onChange={(e) => setVerifier(e.target.value)}
+            placeholder="Nom de famille (ex. Diop) ou code TKT-..."
+            className="h-12 w-full rounded-xl border border-[#D4D6DC] bg-[#FAF9F6] pr-4 pl-10 text-base font-medium outline-none focus:border-[#1863DC] focus:bg-white"
+          />
+        </div>
         <motion.button
           whileTap={{ scale: 0.98 }}
           type="submit"
@@ -557,7 +616,7 @@ export function TicketLookupSection({
           className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#041F4E] text-sm font-bold text-white hover:bg-[#1863DC]"
         >
           <Search className="h-4 w-4" />
-          {mutation.isPending ? 'Recherche...' : 'Afficher mon Pass QR'}
+          {mutation.isPending ? 'Vérification...' : 'Afficher mon Pass QR'}
         </motion.button>
         <button
           type="button"

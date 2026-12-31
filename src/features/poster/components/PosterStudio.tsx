@@ -61,6 +61,7 @@ export function PosterStudio({
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
+  const [repositionMode, setRepositionMode] = useState(false);
   const dragOrigin = useRef({ x: 0, y: 0, baseX: 0, baseY: 0 });
 
   const [completed, setCompleted] = useState<Participant | null>(null);
@@ -122,6 +123,8 @@ export function PosterStudio({
   function switchStep(next: 1 | 2 | 3) {
     setDirection(next > step ? 1 : -1);
     setStep(next);
+    if (next !== 2) setRepositionMode(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function handleFileChange(file?: File) {
@@ -550,26 +553,50 @@ export function PosterStudio({
         </AnimatePresence>
       </div>
 
-      {/* Live Preview Showcase */}
+      {/* Live Preview Showcase — touch-none ONLY in explicit reposition mode so vertical page scroll is never trapped */}
       <motion.div
         initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
-        className="flex flex-col items-center rounded-2xl border border-[#E4E4DF] bg-white p-4 shadow-[0_8px_28px_-12px_rgba(4,31,78,0.1)] sm:p-5 lg:col-span-6"
+        className="flex flex-col items-center gap-3 rounded-2xl border border-[#E4E4DF] bg-white p-4 shadow-[0_8px_28px_-12px_rgba(4,31,78,0.1)] sm:p-5 lg:sticky lg:top-24 lg:col-span-6"
       >
+        {photoImg && (
+          <div className="flex w-full max-w-[390px] items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-[#64748B]">
+              {repositionMode ? 'Glissez sur l\'affiche pour cadrer' : 'Aperçu HD en direct'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setRepositionMode((v) => !v)}
+              className={`min-h-8 rounded-lg px-3 text-[11px] font-bold transition-[background-color,color] duration-150 ${
+                repositionMode
+                  ? 'bg-[#1863DC] text-white'
+                  : 'bg-[#F4F4F1] text-[#041F4E] hover:bg-[#E7E7E1]'
+              }`}
+            >
+              {repositionMode ? 'Terminer le cadrage' : 'Recadrer la photo'}
+            </button>
+          </div>
+        )}
         <div
-          className={`w-full max-w-[390px] touch-none overflow-hidden rounded-xl border border-[#E4E4DF] bg-[#041F4E] shadow-md select-none ${
-            photoImg ? 'cursor-grab active:cursor-grabbing' : ''
+          className={`w-full max-w-[390px] overflow-hidden rounded-xl border bg-[#041F4E] shadow-md select-none ${
+            repositionMode
+              ? 'touch-none cursor-grab border-[#1863DC] ring-2 ring-[#1863DC]/30 active:cursor-grabbing'
+              : photoImg
+                ? 'border-[#E4E4DF] md:cursor-grab md:active:cursor-grabbing'
+                : 'border-[#E4E4DF]'
           }`}
           onMouseDown={(e) => startDrag(e.clientX, e.clientY)}
           onMouseMove={(e) => moveDrag(e.clientX, e.clientY)}
           onMouseUp={() => setDragging(false)}
           onMouseLeave={() => setDragging(false)}
           onTouchStart={(e) => {
+            if (!repositionMode) return;
             const t = e.touches[0];
             if (t) startDrag(t.clientX, t.clientY);
           }}
           onTouchMove={(e) => {
+            if (!repositionMode) return;
             const t = e.touches[0];
             if (t) moveDrag(t.clientX, t.clientY);
           }}
