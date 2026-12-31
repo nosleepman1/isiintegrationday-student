@@ -21,8 +21,16 @@ export const CheckPhoneResponseSchema = z.object({
   registered: z.boolean(),
 });
 
+export const OTPRequestResponseSchema = z.object({
+  sent: z.boolean(),
+  normalizedPhone: z.string(),
+  cooldownSeconds: z.number(),
+  message: z.string(),
+});
+
 export type LookupResponse = z.infer<typeof LookupResponseSchema>;
 export type WaveSubmitResponse = z.infer<typeof WaveSubmitResponseSchema>;
+export type OTPRequestResponse = z.infer<typeof OTPRequestResponseSchema>;
 
 export function checkPhoneRegistered(phone: string): Promise<{ registered: boolean }> {
   return apiRequest(
@@ -31,15 +39,30 @@ export function checkPhoneRegistered(phone: string): Promise<{ registered: boole
   );
 }
 
-export function lookupByPhone(params: {
-  phone: string;
-  lastName?: string;
-  code?: string;
-}): Promise<LookupResponse> {
-  const qs = new URLSearchParams({ phone: params.phone });
-  if (params.lastName?.trim()) qs.set('lastName', params.lastName.trim());
-  if (params.code?.trim()) qs.set('code', params.code.trim());
-  return apiRequest(`/api/v1/public/lookup?${qs.toString()}`, LookupResponseSchema);
+export function requestWhatsAppOTP(phone: string): Promise<OTPRequestResponse> {
+  return apiRequest('/api/v1/public/otp/request', OTPRequestResponseSchema, {
+    method: 'POST',
+    body: JSON.stringify({ phone }),
+  });
+}
+
+export function verifyWhatsAppOTP(phone: string, code: string): Promise<LookupResponse> {
+  return apiRequest('/api/v1/public/otp/verify', LookupResponseSchema, {
+    method: 'POST',
+    body: JSON.stringify({ phone, code }),
+  });
+}
+
+export function fetchMyStudentTicket(): Promise<LookupResponse> {
+  return apiRequest('/api/v1/public/ticket/me', LookupResponseSchema);
+}
+
+export function logoutStudentTicket(): Promise<{ loggedOut: boolean }> {
+  return apiRequest(
+    '/api/v1/public/ticket/logout',
+    z.object({ loggedOut: z.boolean() }),
+    { method: 'POST' },
+  );
 }
 
 export function submitWaveProof(formData: FormData): Promise<WaveSubmitResponse> {

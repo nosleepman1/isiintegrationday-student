@@ -28,6 +28,7 @@ export async function apiRequest<T>(
   const url = `${API_BASE_URL}${path}`;
   const response = await fetch(url, {
     ...init,
+    credentials: 'include',
     headers: {
       ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
       ...(init?.headers ?? {}),

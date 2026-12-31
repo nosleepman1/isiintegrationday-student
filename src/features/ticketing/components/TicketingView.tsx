@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   AlertCircle,
@@ -11,8 +10,10 @@ import {
   Copy,
   ExternalLink,
   KeyRound,
+  LogOut,
+  MessageCircle,
   Phone,
-  Search,
+  RefreshCw,
   ShieldCheck,
   Upload,
 } from 'lucide-react';
@@ -21,8 +22,11 @@ import type { EventSettings, Participant } from '@/features/event/schemas/event.
 import { formatDateTime, formatFCFA } from '@/shared/lib/format';
 import {
   checkPhoneRegistered,
-  lookupByPhone,
+  fetchMyStudentTicket,
+  logoutStudentTicket,
+  requestWhatsAppOTP,
   submitWaveProof,
+  verifyWhatsAppOTP,
   type LookupResponse,
 } from '../api/ticketing.api';
 import { TicketCard } from './TicketCard';
@@ -31,7 +35,7 @@ interface WavePaymentSectionProps {
   event: EventSettings;
   initialPhone: string;
   onSubmitted: (participant: Participant) => void;
-  onGoToLookup: (phone: string, lastName?: string) => void;
+  onGoToLookup: (phone: string) => void;
 }
 
 const WAVE_STEPS = [
@@ -194,7 +198,7 @@ export function WavePaymentSection({
         <motion.button
           whileTap={{ scale: 0.98 }}
           type="button"
-          onClick={() => onGoToLookup(submittedInfo.phone, submittedInfo.lastName)}
+          onClick={() => onGoToLookup(submittedInfo.phone)}
           className="mt-5 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#041F4E] text-sm font-bold text-white"
         >
           Suivre mon E-Billet
@@ -485,27 +489,24 @@ export function WavePaymentSection({
 interface TicketLookupSectionProps {
   event: EventSettings;
   initialPhone: string;
-  initialLastName: string;
   onGoToWave: (phone: string) => void;
 }
 
 export function TicketLookupSection({
   event,
   initialPhone,
-  initialLastName,
   onGoToWave,
 }: TicketLookupSectionProps) {
   const shouldReduceMotion = useReducedMotion();
-  const [searchParams] = useSearchParams();
-  const urlPhone = searchParams.get('phone') ?? '';
-  const urlCode = searchParams.get('code') ?? '';
+  const queryClient = useQueryClient();
 
-  const [phone, setPhone] = useState(urlPhone || initialPhone);
-  const [verifier, setVerifier] = useState(urlCode || initialLastName);
-  const [result, setResult] = useState<LookupResponse | null>(null);
-  const [notFound, setNotFound] = useState(false);
+  const [phone, setPhone] = useState(initialPhone);
+  const [otpStep, setOtpStep] = useState<'phone' | 'code'>('phone');
+  const [normalizedPhone, setNormalizedPhone] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [cooldown, setCooldown] = useState(0);
   const [showSample, setShowSample] = useState(false);
-  const autoQueriedRef = useRef(false);
+  const [verifiedData, setVerifiedData] = useState<LookupResponse | null>(null);
 
   const sampleTicket = {
     id: 'sample',
@@ -524,174 +525,285 @@ export function TicketLookupSection({
   };
 
   useEffect(() => {
-    if (!urlPhone && initialPhone) setPhone(initialPhone);
-  }, [initialPhone, urlPhone]);
+    if (initialPhone && !phone) setPhone(initialPhone);
+  }, [initialPhone, phone]);
 
   useEffect(() => {
-    if (!urlCode && initialLastName) setVerifier(initialLastName);
-  }, [initialLastName, urlCode]);
+    if (cooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldown((c) => (c <= 1 ? 0 : c - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldown]);
 
-  const mutation = useMutation({
-    mutationFn: lookupByPhone,
-    onSuccess: (data) => {
-      setResult(data);
-      setNotFound(false);
+  // Restore active 24h HttpOnly student session automatically on refresh
+  const sessionQuery = useQuery({
+    queryKey: ['student-ticket-me'],
+    queryFn: fetchMyStudentTicket,
+    retry: false,
+    staleTime: 30_000,
+  });
+
+  const activeDossier = verifiedData ?? sessionQuery.data ?? null;
+
+  const requestMut = useMutation({
+    mutationFn: () => requestWhatsAppOTP(phone.trim()),
+    onSuccess: (res) => {
+      setNormalizedPhone(res.normalizedPhone);
+      setOtpStep('code');
+      setOtpCode('');
+      setCooldown(res.cooldownSeconds);
       setShowSample(false);
+      toast.success('Code à 6 chiffres envoyé sur WhatsApp');
     },
     onError: (err: Error) => {
-      setResult(null);
-      setNotFound(true);
       toast.error(err.message);
     },
   });
 
-  useEffect(() => {
-    if (autoQueriedRef.current) return;
-    if (urlPhone && urlCode) {
-      autoQueriedRef.current = true;
-      mutation.mutate({ phone: urlPhone, code: urlCode });
-    }
-  }, [urlPhone, urlCode, mutation]);
+  const verifyMut = useMutation({
+    mutationFn: () => verifyWhatsAppOTP(normalizedPhone || phone.trim(), otpCode.trim()),
+    onSuccess: (data) => {
+      setVerifiedData(data);
+      queryClient.setQueryData(['student-ticket-me'], data);
+      setShowSample(false);
+      toast.success('Numéro vérifié ! Accès au billet débloqué.');
+    },
+    onError: (err: Error) => {
+      toast.error(err.message);
+    },
+  });
 
-  function handleSearch(e: React.FormEvent) {
+  const logoutMut = useMutation({
+    mutationFn: logoutStudentTicket,
+    onSuccess: () => {
+      setVerifiedData(null);
+      setOtpStep('phone');
+      setOtpCode('');
+      setCooldown(0);
+      queryClient.removeQueries({ queryKey: ['student-ticket-me'] });
+      toast.info('Session fermée');
+    },
+  });
+
+  function handleRequestOTP(e: React.FormEvent) {
     e.preventDefault();
-    const cleanPhone = phone.trim();
-    const cleanVerifier = verifier.trim();
-    if (!cleanPhone || !cleanVerifier) {
-      toast.error('Renseignez votre téléphone et votre nom de famille (ou code billet)');
+    if (phone.replace(/\D/g, '').length < 9) {
+      toast.error('Entrez un numéro sénégalais valide (ex. 77 123 45 67)');
       return;
     }
-    const looksLikeCode = /^(TKT|ISI)-/i.test(cleanVerifier);
-    mutation.mutate(
-      looksLikeCode
-        ? { phone: cleanPhone, code: cleanVerifier.toUpperCase() }
-        : { phone: cleanPhone, lastName: cleanVerifier },
+    requestMut.mutate();
+  }
+
+  function handleVerifyOTP(e: React.FormEvent) {
+    e.preventDefault();
+    if (otpCode.replace(/\D/g, '').length !== 6) {
+      toast.error('Saisissez le code à 6 chiffres reçu sur WhatsApp');
+      return;
+    }
+    verifyMut.mutate();
+  }
+
+  if (sessionQuery.isLoading && !activeDossier) {
+    return (
+      <section className="mx-auto max-w-lg">
+        <div className="h-52 animate-pulse rounded-2xl border border-[#E4E4DF] bg-white" />
+      </section>
     );
   }
 
   return (
     <section className="mx-auto max-w-lg space-y-5">
-      <form
-        onSubmit={handleSearch}
-        className="space-y-3.5 rounded-2xl border border-[#E4E4DF] bg-white p-5 shadow-[0_8px_28px_-12px_rgba(4,31,78,0.1)] sm:p-6"
-      >
-        <div className="flex items-start justify-between gap-2">
-          <div>
+      {!activeDossier ? (
+        <div className="rounded-2xl border border-[#E4E4DF] bg-white p-5 shadow-[0_8px_28px_-12px_rgba(4,31,78,0.1)] sm:p-6">
+          <div className="mb-4">
             <h2 className="text-base font-extrabold text-[#041F4E]">
               Mon Reçu & Pass Officiel
             </h2>
-            <p className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-[#64748B]">
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#047857]" />
-              Accès sécurisé par double vérification
+            <p className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold text-[#047857]">
+              <ShieldCheck className="h-4 w-4 shrink-0" />
+              Protégé par code à 6 chiffres envoyé sur votre WhatsApp
             </p>
           </div>
-        </div>
-        <div className="relative">
-          <Phone className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
-          <input
-            type="tel"
-            inputMode="tel"
-            required
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="Numéro WhatsApp (77 123 45 67)"
-            className="h-12 w-full rounded-xl border border-[#D4D6DC] bg-[#FAF9F6] pr-4 pl-10 text-base font-medium tabular-nums outline-none focus:border-[#1863DC] focus:bg-white"
-          />
-        </div>
-        <div className="relative">
-          <KeyRound className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
-          <input
-            type="text"
-            required
-            value={verifier}
-            onChange={(e) => setVerifier(e.target.value)}
-            placeholder="Nom de famille (ex. Diop) ou code TKT-..."
-            className="h-12 w-full rounded-xl border border-[#D4D6DC] bg-[#FAF9F6] pr-4 pl-10 text-base font-medium outline-none focus:border-[#1863DC] focus:bg-white"
-          />
-        </div>
-        <motion.button
-          whileTap={{ scale: 0.98 }}
-          type="submit"
-          disabled={mutation.isPending}
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#041F4E] text-sm font-bold text-white hover:bg-[#1863DC]"
-        >
-          <Search className="h-4 w-4" />
-          {mutation.isPending ? 'Vérification...' : 'Afficher mon Pass QR'}
-        </motion.button>
-        <button
-          type="button"
-          onClick={() => {
-            setShowSample((v) => !v);
-            setResult(null);
-            setNotFound(false);
-          }}
-          className="w-full pt-1 text-center text-xs font-bold text-[#1863DC] hover:underline"
-        >
-          {showSample ? 'Masquer le spécimen de billet' : 'Voir un exemple du format E-Billet / Reçu'}
-        </button>
-      </form>
 
-      {showSample && !result && (
+          {otpStep === 'phone' ? (
+            <form onSubmit={handleRequestOTP} className="space-y-3.5">
+              <div>
+                <label htmlFor="otp-phone" className="mb-1.5 block text-xs font-bold text-[#334155]">
+                  Votre numéro WhatsApp (Sénégal)
+                </label>
+                <div className="flex overflow-hidden rounded-xl border border-[#D4D6DC] bg-[#FAF9F6] focus-within:border-[#1863DC] focus-within:bg-white">
+                  <span className="flex shrink-0 items-center gap-1 border-r border-[#D4D6DC] bg-[#F1F1EC] px-3 text-xs font-extrabold text-[#041F4E] tabular-nums">
+                    +221
+                  </span>
+                  <div className="relative flex-1">
+                    <Phone className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
+                    <input
+                      id="otp-phone"
+                      type="tel"
+                      inputMode="tel"
+                      required
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="77 123 45 67"
+                      className="h-12 w-full bg-transparent pr-3.5 pl-9 text-base font-semibold tabular-nums outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <motion.button
+                whileTap={{ scale: 0.98 }}
+                type="submit"
+                disabled={requestMut.isPending}
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#041F4E] text-sm font-bold text-white transition-[background-color] duration-150 hover:bg-[#1863DC] disabled:opacity-60"
+              >
+                <MessageCircle className="h-4 w-4" />
+                {requestMut.isPending ? 'Envoi WhatsApp...' : 'Recevoir mon code sur WhatsApp'}
+              </motion.button>
+
+              <button
+                type="button"
+                onClick={() => setShowSample((v) => !v)}
+                className="w-full pt-1 text-center text-xs font-bold text-[#1863DC] hover:underline"
+              >
+                {showSample ? 'Masquer le spécimen de billet' : 'Voir un exemple du format E-Billet / Reçu'}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleVerifyOTP} className="space-y-4">
+              <div className="rounded-xl border border-[#1863DC]/25 bg-[#F0F6FF] px-4 py-3 text-xs text-[#041F4E]">
+                Un code à <strong>6 chiffres</strong> a été envoyé sur WhatsApp au{' '}
+                <strong className="tabular-nums">{normalizedPhone || phone}</strong> (si ce numéro est inscrit).
+              </div>
+
+              <div>
+                <label htmlFor="otp-code" className="mb-1.5 block text-xs font-bold text-[#334155]">
+                  Code de vérification à 6 chiffres
+                </label>
+                <div className="relative">
+                  <KeyRound className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
+                  <input
+                    id="otp-code"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    required
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="• • • • • •"
+                    className="h-14 w-full rounded-xl border border-[#D4D6DC] bg-[#FAF9F6] pr-4 pl-10 text-center text-2xl font-extrabold tracking-[0.45em] text-[#041F4E] tabular-nums outline-none focus:border-[#1863DC] focus:bg-white"
+                  />
+                </div>
+              </div>
+
+              <motion.button
+                whileTap={{ scale: 0.98 }}
+                type="submit"
+                disabled={verifyMut.isPending || otpCode.length !== 6}
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1863DC] text-sm font-bold text-white transition-[background-color] duration-150 hover:bg-[#041F4E] disabled:opacity-60"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                {verifyMut.isPending ? 'Vérification...' : 'Vérifier et ouvrir mon Pass'}
+              </motion.button>
+
+              <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtpStep('phone');
+                    setOtpCode('');
+                  }}
+                  className="font-bold text-[#64748B] hover:text-[#041F4E]"
+                >
+                  ← Changer de numéro
+                </button>
+                <button
+                  type="button"
+                  disabled={cooldown > 0 || requestMut.isPending}
+                  onClick={() => requestMut.mutate()}
+                  className="inline-flex items-center gap-1 font-bold text-[#1863DC] disabled:text-[#94A3B8]"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  {cooldown > 0 ? `Renvoyer (${cooldown}s)` : 'Renvoyer un code'}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      ) : (
         <motion.div
           initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25 }}
+          className="space-y-4"
         >
-          <TicketCard ticket={sampleTicket} event={event} isPreview />
-        </motion.div>
-      )}
+          {/* Verified Session Bar */}
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#047857]/25 bg-white px-4 py-3 text-xs">
+            <div className="flex min-w-0 items-center gap-2">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-[#047857]" />
+              <span className="truncate font-bold text-[#041F4E] tabular-nums">
+                {activeDossier.participant.firstName} {activeDossier.participant.lastName} · {activeDossier.participant.phone}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => logoutMut.mutate()}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#D4D6DC] px-2.5 py-1.5 text-[11px] font-bold text-[#475569] hover:text-[#041F4E]"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Quitter
+            </button>
+          </div>
 
-      {notFound && (
-        <div className="rounded-xl border border-[#E4E4DF] bg-white p-5 text-center text-xs font-semibold text-[#64748B]">
-          Aucun dossier trouvé pour ce numéro.
-        </div>
-      )}
-
-      {result && (
-        <motion.div
-          initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25 }}
-        >
-          {result.ticket ? (
-            <TicketCard ticket={result.ticket} event={event} />
-          ) : result.latestPayment?.status === 'PENDING' ? (
-            <div className="rounded-xl border border-[#F59E0B]/40 bg-[#FFFBEB] p-5 text-xs">
+          {activeDossier.ticket ? (
+            <TicketCard ticket={activeDossier.ticket} event={event} />
+          ) : activeDossier.latestPayment?.status === 'PENDING' ? (
+            <div className="rounded-2xl border border-[#F59E0B]/40 bg-[#FFFBEB] p-5 text-xs">
               <div className="flex items-center gap-2 font-extrabold text-[#B45309] uppercase">
                 <Clock className="h-4 w-4" />
                 Validation Wave en cours
               </div>
               <p className="mt-2 font-medium text-[#0F172A]">
-                {result.participant.firstName} {result.participant.lastName} · Envoyé le{' '}
-                {formatDateTime(result.latestPayment.createdAt)}
+                {activeDossier.participant.firstName} {activeDossier.participant.lastName} · Envoyé le{' '}
+                {formatDateTime(activeDossier.latestPayment.createdAt)}
               </p>
+              <button
+                type="button"
+                onClick={() => void sessionQuery.refetch()}
+                className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[#B45309]/30 bg-white px-3.5 text-xs font-bold text-[#B45309]"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Actualiser le statut
+              </button>
             </div>
-          ) : result.latestPayment?.status === 'REJECTED' ? (
-            <div className="rounded-xl border border-[#EF4444]/40 bg-[#FEF2F2] p-5 text-xs">
+          ) : activeDossier.latestPayment?.status === 'REJECTED' ? (
+            <div className="rounded-2xl border border-[#EF4444]/40 bg-[#FEF2F2] p-5 text-xs">
               <div className="flex items-center gap-2 font-extrabold text-[#B91C1C] uppercase">
                 <AlertCircle className="h-4 w-4" />
                 Preuve Wave refusée
               </div>
               <p className="mt-2 font-medium text-[#0F172A]">
-                {result.latestPayment.rejectionReason}
+                {activeDossier.latestPayment.rejectionReason}
               </p>
               <button
                 type="button"
-                onClick={() => onGoToWave(result.participant.phone)}
+                onClick={() => onGoToWave(activeDossier.participant.phone)}
                 className="mt-3 min-h-11 w-full rounded-xl bg-[#041F4E] text-xs font-bold text-white"
               >
                 Renvoyer ma capture
               </button>
             </div>
           ) : (
-            <div className="rounded-xl border border-[#E4E4DF] bg-white p-5 text-xs">
+            <div className="rounded-2xl border border-[#E4E4DF] bg-white p-5 text-xs">
               <p className="font-bold text-[#0F172A]">
-                {result.participant.firstName} {result.participant.lastName} · En attente de ticket
+                {activeDossier.participant.firstName} {activeDossier.participant.lastName} · En attente de ticket
               </p>
               {event.ticketingEnabled && (
                 <button
                   type="button"
-                  onClick={() => onGoToWave(result.participant.phone)}
+                  onClick={() => onGoToWave(activeDossier.participant.phone)}
                   className="mt-3 min-h-11 w-full rounded-xl bg-[#1863DC] text-xs font-bold text-white"
                 >
                   Payer mon ticket ({formatFCFA(event.ticketPrice)})
@@ -699,6 +811,16 @@ export function TicketLookupSection({
               )}
             </div>
           )}
+        </motion.div>
+      )}
+
+      {showSample && !activeDossier && (
+        <motion.div
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25 }}
+        >
+          <TicketCard ticket={sampleTicket} event={event} isPreview />
         </motion.div>
       )}
     </section>

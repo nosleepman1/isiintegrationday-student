@@ -37,7 +37,6 @@ export function App() {
   const { pathname } = useLocation();
   const { data, isLoading, isError, refetch } = usePublicEvent();
   const [rememberedPhone, setRememberedPhone] = useState('');
-  const [rememberedLastName, setRememberedLastName] = useState('');
 
   if (isLoading) {
     return (
@@ -140,7 +139,6 @@ export function App() {
                 event={event}
                 onRegistered={(p) => {
                   setRememberedPhone(p.phone);
-                  setRememberedLastName(p.lastName);
                 }}
                 onGoToTicket={(phone) => {
                   setRememberedPhone(phone);
@@ -157,11 +155,9 @@ export function App() {
                 initialPhone={rememberedPhone}
                 onSubmitted={(p) => {
                   setRememberedPhone(p.phone);
-                  setRememberedLastName(p.lastName);
                 }}
-                onGoToLookup={(phone, lastName) => {
+                onGoToLookup={(phone) => {
                   setRememberedPhone(phone);
-                  if (lastName) setRememberedLastName(lastName);
                   navigate('/mon-billet');
                 }}
               />
@@ -173,7 +169,6 @@ export function App() {
               <TicketLookupSection
                 event={event}
                 initialPhone={rememberedPhone}
-                initialLastName={rememberedLastName}
                 onGoToWave={(phone) => {
                   setRememberedPhone(phone);
                   navigate('/billetterie');
