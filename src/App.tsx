@@ -66,7 +66,11 @@ export function App() {
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
             className="flex items-center gap-3"
           >
-            <span className="h-7 w-1.5 rounded-full bg-[#1863DC]" />
+            <img
+              src="/isi-logo.png"
+              alt="Groupe ISI"
+              className="h-10 w-10 shrink-0 rounded-lg object-contain"
+            />
             <div>
               <h1 className="text-base font-extrabold tracking-tight text-[#041F4E] sm:text-xl">
                 {event.eventName}

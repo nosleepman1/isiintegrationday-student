@@ -55,9 +55,10 @@ const RECEIPT_STYLES: Record<
 interface TicketCardProps {
   ticket: Ticket;
   event: EventSettings;
+  isPreview?: boolean;
 }
 
-export function TicketCard({ ticket, event }: TicketCardProps) {
+export function TicketCard({ ticket, event, isPreview = false }: TicketCardProps) {
   const [styleId, setStyleId] = useState<ReceiptStyleId>('prestige');
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [downloading, setDownloading] = useState(false);
@@ -115,11 +116,25 @@ export function TicketCard({ ticket, event }: TicketCardProps) {
       ctx.fillRect(cardX, cardY + 272, cardW, 8);
       ctx.restore();
 
-      // Header typography
+      // Header typography + Real Groupe ISI Logo
+      const logoImg = await loadOptionalImage('/isi-logo.png');
+      let titleOffsetX = cardX + 44;
+      if (logoImg) {
+        ctx.fillStyle = '#FFFFFF';
+        drawRoundedRect(ctx, cardX + 44, cardY + 38, 76, 76, 14);
+        ctx.fill();
+        ctx.drawImage(logoImg, cardX + 50, cardY + 44, 64, 64);
+        titleOffsetX = cardX + 138;
+      }
+
       ctx.fillStyle = st.headerAccent;
-      ctx.font = '700 20px "Montserrat", sans-serif';
+      ctx.font = '700 18px "Montserrat", sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText('REÇU & PASS OFFICIEL · ISI KEUR MASSAR', cardX + 44, cardY + 66);
+      ctx.fillText(
+        isPreview ? 'SPÉCIMEN · REÇU & PASS OFFICIEL' : 'REÇU & PASS OFFICIEL · ISI KEUR MASSAR',
+        titleOffsetX,
+        cardY + 66,
+      );
 
       ctx.textAlign = 'right';
       ctx.fillStyle = '#FFFFFF';
@@ -128,12 +143,12 @@ export function TicketCard({ ticket, event }: TicketCardProps) {
 
       ctx.textAlign = 'left';
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = '800 42px "Montserrat", sans-serif';
-      ctx.fillText(event.eventName, cardX + 44, cardY + 144);
+      ctx.font = '800 38px "Montserrat", sans-serif';
+      ctx.fillText(event.eventName, titleOffsetX, cardY + 114);
 
       ctx.fillStyle = 'rgba(255,255,255,0.78)';
-      ctx.font = '600 20px "Montserrat", sans-serif';
-      ctx.fillText(event.subtitle, cardX + 44, cardY + 188);
+      ctx.font = '600 19px "Montserrat", sans-serif';
+      ctx.fillText(event.subtitle, cardX + 44, cardY + 178);
 
       // Status pill in header
       const isUsed = ticket.status === 'USED';
@@ -303,16 +318,23 @@ export function TicketCard({ ticket, event }: TicketCardProps) {
         className="overflow-hidden rounded-2xl shadow-lg"
         style={{ backgroundColor: st.bodyBg, border: `1px solid ${st.border}` }}
       >
-        {/* Branded Header */}
+        {/* Branded Header with Real Groupe ISI Logo */}
         <div className="px-5 py-5 text-white" style={{ backgroundColor: st.headerBg }}>
           <div className="flex items-center justify-between gap-2">
-            <span
-              className="inline-flex items-center gap-1.5 text-[10px] font-bold tracking-[0.14em] uppercase"
-              style={{ color: st.headerAccent }}
-            >
-              <ShieldCheck className="h-4 w-4" strokeWidth={2} />
-              Pass & Reçu Officiel
-            </span>
+            <div className="flex items-center gap-2.5">
+              <img
+                src="/isi-logo.png"
+                alt="Groupe ISI"
+                className="h-9 w-9 shrink-0 rounded-lg bg-white p-1 object-contain"
+              />
+              <span
+                className="inline-flex items-center gap-1.5 text-[10px] font-bold tracking-[0.12em] uppercase"
+                style={{ color: st.headerAccent }}
+              >
+                <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2} />
+                {isPreview ? 'Spécimen · Pass Officiel' : 'Pass & Reçu Officiel'}
+              </span>
+            </div>
             <span className="text-xs font-bold tabular-nums">{ticket.ticketCode}</span>
           </div>
           <h3 className="mt-2 text-xl font-extrabold leading-tight">{event.eventName}</h3>

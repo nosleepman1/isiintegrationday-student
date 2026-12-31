@@ -488,6 +488,23 @@ export function TicketLookupSection({
   const [phone, setPhone] = useState(initialPhone);
   const [result, setResult] = useState<LookupResponse | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const [showSample, setShowSample] = useState(false);
+
+  const sampleTicket = {
+    id: 'sample',
+    ticketCode: 'TKT-ISI26X',
+    qrPayload: 'ISI26:TKT-ISI26X:SPECIMEN9F42A1B8',
+    participantId: 'sample',
+    paymentId: 'sample',
+    paymentMethod: 'WAVE' as const,
+    amount: event.ticketPrice,
+    status: 'VALID' as const,
+    participantName: 'Moussa Diop',
+    participantPhone: '+221 77 123 45 67',
+    participantClass: 'L3 Génie Logiciel',
+    participantLevel: 'L3',
+    issuedAt: new Date().toISOString(),
+  };
 
   useEffect(() => {
     if (initialPhone) setPhone(initialPhone);
@@ -542,7 +559,28 @@ export function TicketLookupSection({
           <Search className="h-4 w-4" />
           {mutation.isPending ? 'Recherche...' : 'Afficher mon Pass QR'}
         </motion.button>
+        <button
+          type="button"
+          onClick={() => {
+            setShowSample((v) => !v);
+            setResult(null);
+            setNotFound(false);
+          }}
+          className="w-full pt-1 text-center text-xs font-bold text-[#1863DC] hover:underline"
+        >
+          {showSample ? 'Masquer le spécimen de billet' : 'Voir un exemple du format E-Billet / Reçu'}
+        </button>
       </form>
+
+      {showSample && !result && (
+        <motion.div
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25 }}
+        >
+          <TicketCard ticket={sampleTicket} event={event} isPreview />
+        </motion.div>
+      )}
 
       {notFound && (
         <div className="rounded-xl border border-[#E4E4DF] bg-white p-5 text-center text-xs font-semibold text-[#64748B]">

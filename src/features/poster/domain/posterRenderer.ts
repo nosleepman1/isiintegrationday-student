@@ -165,7 +165,10 @@ export async function renderPosterToCanvas(params: PosterRenderParams): Promise<
   if (!ctx) return;
 
   const pal = PALETTES[themeId] ?? PALETTES['isi-navy'];
-  const qrImg = await makeMiniQR(params.shareUrl);
+  const [qrImg, logoImg] = await Promise.all([
+    makeMiniQR(params.shareUrl),
+    loadLocalImage('/isi-logo.png'),
+  ]);
 
   // 1. Clean solid brand background + subtle warm lateral light (inspired by Dakar Bitcoin Days)
   ctx.fillStyle = pal.bg;
@@ -186,34 +189,38 @@ export async function renderPosterToCanvas(params: PosterRenderParams): Promise<
     ctx.stroke();
   }
 
-  // 2. Top-Left Official Event Lockup (Crest | Vertical Rule | Title + Date + Location)
-  const topY = 58;
-  ctx.fillStyle = pal.crestBg;
-  roundRectPath(ctx, 64, topY, 94, 94, 18);
+  // 2. Top-Left Official Event Lockup (Real Groupe ISI Logo | Vertical Rule | Title + Date + Location)
+  const topY = 54;
+  ctx.fillStyle = '#FFFFFF';
+  roundRectPath(ctx, 64, topY, 104, 104, 20);
   ctx.fill();
-  ctx.fillStyle = pal.crestText;
-  ctx.font = '900 38px "Montserrat", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('ISI', 111, topY + 49);
-  ctx.textBaseline = 'alphabetic';
+  if (logoImg) {
+    drawContainedLogo(ctx, logoImg, 72, topY + 8, 88, 88);
+  } else {
+    ctx.fillStyle = '#041F4E';
+    ctx.font = '900 36px "Montserrat", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('ISI', 116, topY + 54);
+    ctx.textBaseline = 'alphabetic';
+  }
 
   // Vertical hairline separator
   ctx.fillStyle = pal.headerLine;
-  ctx.fillRect(182, topY + 4, 2.5, 86);
+  ctx.fillRect(190, topY + 8, 2.5, 88);
 
   ctx.textAlign = 'left';
   ctx.fillStyle = pal.headerTitle;
   ctx.font = '800 30px "Montserrat", sans-serif';
-  ctx.fillText(truncate(ctx, (params.eventName || "JOURNÉE D'INTÉGRATION ISI").toUpperCase(), 810), 206, topY + 30);
+  ctx.fillText(truncate(ctx, (params.eventName || "JOURNÉE D'INTÉGRATION ISI").toUpperCase(), 800), 214, topY + 34);
 
   ctx.fillStyle = pal.headerDate;
   ctx.font = '800 24px "Montserrat", sans-serif';
-  ctx.fillText(truncate(ctx, (params.eventDate || '2026').toUpperCase(), 810), 206, topY + 62);
+  ctx.fillText(truncate(ctx, (params.eventDate || '2026').toUpperCase(), 800), 214, topY + 68);
 
   ctx.fillStyle = pal.headerLoc;
   ctx.font = '600 18px "Montserrat", sans-serif';
-  ctx.fillText(truncate(ctx, 'ISI KEUR MASSAR · DAKAR', 810), 206, topY + 90);
+  ctx.fillText(truncate(ctx, 'ISI KEUR MASSAR · DAKAR', 800), 214, topY + 96);
 
   // 3. Bold Two-Tone Headline: "J'Y" (White/Navy) + "SERAI !" (Gold/Blue)
   const headY = 330;
@@ -309,24 +316,40 @@ export async function renderPosterToCanvas(params: PosterRenderParams): Promise<
   const pill2Text = `Et toi ? Crée ton affiche : ${hostDisplay}`;
   drawOutlinedPill(ctx, W / 2, 1106, pill2Text, 21, pal.pillBg, pal.pillBorder, pal.nameColor);
 
-  // 6. Crisp Bottom Footer Strip (like the clean white bottom sponsor band in Dakar Bitcoin Days)
+  // 6. Crisp Bottom Footer Strip with Real Groupe ISI Logo + QR Invite
   const footerH = 148;
   const footerY = H - footerH;
   ctx.fillStyle = pal.footerBg;
   ctx.fillRect(0, footerY, W, footerH);
 
+  let textStartX = 64;
+  if (logoImg) {
+    const logoBox = 92;
+    const lx = 64;
+    const ly = footerY + (footerH - logoBox) / 2;
+    if (themeId === 'isi-light') {
+      ctx.fillStyle = '#FFFFFF';
+      roundRectPath(ctx, lx, ly, logoBox, logoBox, 14);
+      ctx.fill();
+      drawContainedLogo(ctx, logoImg, lx + 8, ly + 8, logoBox - 16, logoBox - 16);
+    } else {
+      drawContainedLogo(ctx, logoImg, lx, ly, logoBox, logoBox);
+    }
+    textStartX = lx + logoBox + 24;
+  }
+
   ctx.textAlign = 'left';
   ctx.fillStyle = pal.footerMuted;
   ctx.font = '700 16px "Montserrat", sans-serif';
-  ctx.fillText('INSTITUT SUPÉRIEUR D’INFORMATIQUE', 64, footerY + 52);
+  ctx.fillText('INSTITUT SUPÉRIEUR D’INFORMATIQUE', textStartX, footerY + 52);
 
   ctx.fillStyle = pal.footerInk;
   ctx.font = '800 26px "Montserrat", sans-serif';
-  ctx.fillText('ISI KEUR MASSAR · PROMO 2026', 64, footerY + 90);
+  ctx.fillText('ISI KEUR MASSAR · PROMO 2026', textStartX, footerY + 90);
 
   ctx.fillStyle = pal.footerMuted;
   ctx.font = '600 17px "Montserrat", sans-serif';
-  ctx.fillText('Comité d’Organisation · Journée d’Intégration', 64, footerY + 122);
+  ctx.fillText('Comité d’Organisation · Journée d’Intégration', textStartX, footerY + 122);
 
   if (qrImg) {
     const qs = 104;
@@ -461,13 +484,37 @@ async function makeMiniQR(url: string): Promise<HTMLImageElement | null> {
       margin: 1,
       color: { dark: '#041F4E', light: '#FFFFFF' },
     });
-    return await new Promise<HTMLImageElement>((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = reject;
-      img.src = dataUrl;
-    });
+    return await loadLocalImage(dataUrl);
   } catch {
     return null;
   }
+}
+
+function loadLocalImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+function drawContainedLogo(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+) {
+  const ratio = img.width / img.height;
+  let dw = w;
+  let dh = h;
+  if (ratio > w / h) {
+    dh = w / ratio;
+  } else {
+    dw = h * ratio;
+  }
+  ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
 }
