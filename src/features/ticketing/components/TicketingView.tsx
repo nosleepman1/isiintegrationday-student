@@ -74,6 +74,11 @@ export function WavePaymentSection({
   const [submittedInfo, setSubmittedInfo] = useState<{ phone: string; lastName: string } | null>(null);
   const [checkingPhone, setCheckingPhone] = useState(false);
 
+  const selectedClassObj = event.classes.find((c) => c.code === classCode);
+  const computedSelectedPrice = selectedClassObj
+    ? getPriceForLevel(event, selectedClassObj.level)
+    : null;
+
   useEffect(() => {
     if (initialPhone) setPhone(initialPhone);
   }, [initialPhone]);
@@ -222,7 +227,9 @@ export function WavePaymentSection({
             </p>
           </div>
           <span className="rounded-full bg-[#F4F4F1] px-2.5 py-1 text-[11px] font-extrabold text-[#041F4E] tabular-nums">
-            L1 {formatFCFA(event.l1TicketPrice)} · L2–M2 {formatFCFA(event.ticketPrice)}
+            {needsProfile && computedSelectedPrice
+              ? formatFCFA(computedSelectedPrice)
+              : `L1 ${formatFCFA(event.l1TicketPrice)} · L2–M2 ${formatFCFA(event.ticketPrice)}`}
           </span>
         </div>
 
@@ -392,10 +399,16 @@ export function WavePaymentSection({
                 >
                   {event.classes.map((c) => (
                     <option key={c.code} value={c.code}>
-                      {c.label}
+                      {c.label} — {formatFCFA(getPriceForLevel(event, c.level))}
                     </option>
                   ))}
                 </select>
+                {computedSelectedPrice && (
+                  <p className="text-xs font-extrabold text-[#041F4E] tabular-nums">
+                    Cotisation pour cette classe :{' '}
+                    <span className="text-[#1863DC]">{formatFCFA(computedSelectedPrice)}</span>
+                  </p>
+                )}
               </div>
             )}
 
