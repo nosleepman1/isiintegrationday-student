@@ -48,6 +48,19 @@ const WAVE_STEPS = [
   { id: 3, label: 'Capture' },
 ] as const;
 
+function buildWavePaymentUrl(baseLink: string, amount: number): string {
+  const trimmed = baseLink.trim();
+  if (!trimmed) return '#';
+  try {
+    const url = new URL(trimmed);
+    url.searchParams.set('amount', String(Math.round(amount)));
+    return url.toString();
+  } catch {
+    const sep = trimmed.includes('?') ? '&' : '?';
+    return `${trimmed}${sep}amount=${Math.round(amount)}`;
+  }
+}
+
 export function WavePaymentSection({
   event,
   initialPhone,
@@ -58,6 +71,7 @@ export function WavePaymentSection({
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [direction, setDirection] = useState(1);
+  const [selectedTier, setSelectedTier] = useState<'L1' | 'UPPER'>('L1');
 
   const [phone, setPhone] = useState(initialPhone);
   const [samePayerPhone, setSamePayerPhone] = useState(true);
@@ -74,10 +88,20 @@ export function WavePaymentSection({
   const [submittedInfo, setSubmittedInfo] = useState<{ phone: string; lastName: string } | null>(null);
   const [checkingPhone, setCheckingPhone] = useState(false);
 
+  const tierAmount = selectedTier === 'L1' ? event.l1TicketPrice : event.ticketPrice;
+  const wavePayUrl = buildWavePaymentUrl(event.wavePaymentLink, tierAmount);
   const selectedClassObj = event.classes.find((c) => c.code === classCode);
   const computedSelectedPrice = selectedClassObj
     ? getPriceForLevel(event, selectedClassObj.level)
     : null;
+
+  function selectTier(tier: 'L1' | 'UPPER') {
+    setSelectedTier(tier);
+    const matchingClass = event.classes.find((c) =>
+      tier === 'L1' ? c.level === 'L1' : c.level !== 'L1',
+    );
+    if (matchingClass) setClassCode(matchingClass.code);
+  }
 
   useEffect(() => {
     if (initialPhone) setPhone(initialPhone);
@@ -227,9 +251,7 @@ export function WavePaymentSection({
             </p>
           </div>
           <span className="rounded-full bg-[#F4F4F1] px-2.5 py-1 text-[11px] font-extrabold text-[#041F4E] tabular-nums">
-            {needsProfile && computedSelectedPrice
-              ? formatFCFA(computedSelectedPrice)
-              : `L1 ${formatFCFA(event.l1TicketPrice)} · L2–M2 ${formatFCFA(event.ticketPrice)}`}
+            {formatFCFA(needsProfile && computedSelectedPrice ? computedSelectedPrice : tierAmount)}
           </span>
         </div>
 
@@ -274,30 +296,55 @@ export function WavePaymentSection({
                   <Copy className="h-3.5 w-3.5" />
                 </button>
               </div>
-              <div className="mt-3.5 grid grid-cols-2 gap-2 border-t border-white/15 pt-3">
-                <div className="rounded-lg bg-white/10 px-3 py-2">
-                  <span className="block text-[10px] font-bold text-white/75 uppercase">Licence 1 (L1)</span>
-                  <span className="mt-0.5 block text-lg font-extrabold text-[#F2B138] tabular-nums">
-                    {formatFCFA(event.l1TicketPrice)}
-                  </span>
-                </div>
-                <div className="rounded-lg bg-white/10 px-3 py-2">
-                  <span className="block text-[10px] font-bold text-white/75 uppercase">L2 → Master 2</span>
-                  <span className="mt-0.5 block text-lg font-extrabold text-white tabular-nums">
-                    {formatFCFA(event.ticketPrice)}
-                  </span>
+              <div className="mt-3.5 border-t border-white/15 pt-3">
+                <span className="mb-2 block text-[10px] font-bold text-white/75 uppercase">
+                  Choisissez votre niveau pour pré-remplir Wave
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => selectTier('L1')}
+                    className={`rounded-xl border-2 px-3 py-2.5 text-left transition-[transform,border-color,background-color] duration-150 active:scale-[0.97] ${
+                      selectedTier === 'L1'
+                        ? 'border-[#F2B138] bg-white/18'
+                        : 'border-white/15 bg-white/5 hover:border-white/35'
+                    }`}
+                  >
+                    <span className="block text-[10px] font-bold text-white/80 uppercase">
+                      Licence 1 (L1)
+                    </span>
+                    <span className="mt-0.5 block text-lg font-extrabold text-[#F2B138] tabular-nums">
+                      {formatFCFA(event.l1TicketPrice)}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => selectTier('UPPER')}
+                    className={`rounded-xl border-2 px-3 py-2.5 text-left transition-[transform,border-color,background-color] duration-150 active:scale-[0.97] ${
+                      selectedTier === 'UPPER'
+                        ? 'border-[#F2B138] bg-white/18'
+                        : 'border-white/15 bg-white/5 hover:border-white/35'
+                    }`}
+                  >
+                    <span className="block text-[10px] font-bold text-white/80 uppercase">
+                      L2 → Master 2
+                    </span>
+                    <span className="mt-0.5 block text-lg font-extrabold text-white tabular-nums">
+                      {formatFCFA(event.ticketPrice)}
+                    </span>
+                  </button>
                 </div>
               </div>
             </div>
 
             <motion.a
               whileTap={{ scale: 0.98 }}
-              href={event.wavePaymentLink}
+              href={wavePayUrl}
               target="_blank"
               rel="noreferrer"
               className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1863DC] text-sm font-bold text-white transition-[background-color] duration-150 hover:bg-[#1454BE]"
             >
-              Ouvrir Wave pour payer
+              Payer {formatFCFA(tierAmount)} sur Wave
               <ExternalLink className="h-4 w-4" />
             </motion.a>
 
