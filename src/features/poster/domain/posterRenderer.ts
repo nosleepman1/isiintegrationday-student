@@ -21,14 +21,14 @@ export const POSTER_THEMES: PosterThemeMeta[] = [
   {
     id: 'isi-light',
     label: 'Clair ISI',
-    tag: 'Blanc Laiteux',
+    tag: 'Édition Suisse',
     swatchBg: '#F4F4F1',
     swatchAccent: '#041F4E',
   },
   {
     id: 'isi-blue',
     label: 'Bleu Royal',
-    tag: 'Bleu Logo ISI',
+    tag: 'Campus Bicolore',
     swatchBg: '#1863DC',
     swatchAccent: '#F2B138',
   },
@@ -53,281 +53,485 @@ export interface PosterRenderParams {
 const W = 1080;
 const H = 1350;
 
-interface Palette {
-  bg: string;
-  arcStroke: string;
-  glowColor: string;
-  titleLeft: string;
-  titleRight: string;
-  headerTitle: string;
-  headerDate: string;
-  headerLoc: string;
-  headerLine: string;
-  crestBg: string;
-  crestText: string;
-  ringOuter: string;
-  ringAccent: string;
-  stickerBg: string;
-  stickerText: string;
-  nameColor: string;
-  subColor: string;
-  pillBorder: string;
-  pillText: string;
-  pillBg: string;
-  footerBg: string;
-  footerInk: string;
-  footerMuted: string;
+let cachedLogoPromise: Promise<HTMLImageElement | null> | null = null;
+function getCachedLogo(): Promise<HTMLImageElement | null> {
+  if (!cachedLogoPromise) {
+    cachedLogoPromise = loadLocalImage('/isi-logo.png');
+  }
+  return cachedLogoPromise;
 }
-
-const PALETTES: Record<PosterThemeId, Palette> = {
-  'isi-navy': {
-    bg: '#041F4E',
-    arcStroke: 'rgba(242, 177, 56, 0.14)',
-    glowColor: 'rgba(242, 177, 56, 0.16)',
-    titleLeft: '#FFFFFF',
-    titleRight: '#F2B138',
-    headerTitle: '#FFFFFF',
-    headerDate: '#F2B138',
-    headerLoc: 'rgba(255, 255, 255, 0.78)',
-    headerLine: 'rgba(255, 255, 255, 0.5)',
-    crestBg: '#1863DC',
-    crestText: '#FFFFFF',
-    ringOuter: '#FFFFFF',
-    ringAccent: '#F2B138',
-    stickerBg: '#C83E2B',
-    stickerText: '#FFFFFF',
-    nameColor: '#FFFFFF',
-    subColor: 'rgba(255, 255, 255, 0.78)',
-    pillBorder: '#F2B138',
-    pillText: '#F2B138',
-    pillBg: 'rgba(4, 31, 78, 0.55)',
-    footerBg: '#FFFFFF',
-    footerInk: '#041F4E',
-    footerMuted: '#475569',
-  },
-  'isi-light': {
-    bg: '#F4F4F1',
-    arcStroke: 'rgba(4, 31, 78, 0.08)',
-    glowColor: 'rgba(24, 99, 220, 0.08)',
-    titleLeft: '#041F4E',
-    titleRight: '#1863DC',
-    headerTitle: '#041F4E',
-    headerDate: '#1863DC',
-    headerLoc: '#475569',
-    headerLine: 'rgba(4, 31, 78, 0.35)',
-    crestBg: '#041F4E',
-    crestText: '#FFFFFF',
-    ringOuter: '#FFFFFF',
-    ringAccent: '#1863DC',
-    stickerBg: '#041F4E',
-    stickerText: '#F2B138',
-    nameColor: '#041F4E',
-    subColor: '#475569',
-    pillBorder: '#041F4E',
-    pillText: '#041F4E',
-    pillBg: '#FFFFFF',
-    footerBg: '#041F4E',
-    footerInk: '#FFFFFF',
-    footerMuted: 'rgba(255, 255, 255, 0.75)',
-  },
-  'isi-blue': {
-    bg: '#0E3B8C',
-    arcStroke: 'rgba(255, 255, 255, 0.14)',
-    glowColor: 'rgba(46, 163, 242, 0.22)',
-    titleLeft: '#FFFFFF',
-    titleRight: '#F2B138',
-    headerTitle: '#FFFFFF',
-    headerDate: '#F2B138',
-    headerLoc: 'rgba(255, 255, 255, 0.85)',
-    headerLine: 'rgba(255, 255, 255, 0.55)',
-    crestBg: '#041F4E',
-    crestText: '#FFFFFF',
-    ringOuter: '#FFFFFF',
-    ringAccent: '#F2B138',
-    stickerBg: '#041F4E',
-    stickerText: '#FFFFFF',
-    nameColor: '#FFFFFF',
-    subColor: 'rgba(255, 255, 255, 0.85)',
-    pillBorder: '#F2B138',
-    pillText: '#F2B138',
-    pillBg: 'rgba(4, 31, 78, 0.35)',
-    footerBg: '#FFFFFF',
-    footerInk: '#041F4E',
-    footerMuted: '#475569',
-  },
-};
 
 export async function renderPosterToCanvas(params: PosterRenderParams): Promise<void> {
   const { canvas, themeId } = params;
+  if (typeof document !== 'undefined' && 'fonts' in document) {
+    try {
+      await document.fonts.ready;
+    } catch {
+      // Proceed with fallback font if browser blocks FontFaceSet
+    }
+  }
+
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const pal = PALETTES[themeId] ?? PALETTES['isi-navy'];
   const [qrImg, logoImg] = await Promise.all([
     makeMiniQR(params.shareUrl),
-    loadLocalImage('/isi-logo.png'),
+    getCachedLogo(),
   ]);
 
-  // 1. Clean solid brand background + subtle warm lateral light (inspired by Dakar Bitcoin Days)
-  ctx.fillStyle = pal.bg;
+  ctx.clearRect(0, 0, W, H);
+
+  if (themeId === 'isi-light') {
+    renderSwissEditorialPoster(ctx, params, logoImg, qrImg);
+    return;
+  }
+  if (themeId === 'isi-blue') {
+    renderRoyalSplitPoster(ctx, params, logoImg, qrImg);
+    return;
+  }
+  renderOfficialNavyPoster(ctx, params, logoImg, qrImg);
+}
+
+/**
+ * TEMPLATE 1 — "ISI Officiel" (Solid #041F4E Navy, Zero Gradients, Architectural Rings, Bold Gold & Vermilion)
+ */
+function renderOfficialNavyPoster(
+  ctx: CanvasRenderingContext2D,
+  params: PosterRenderParams,
+  logoImg: HTMLImageElement | null,
+  qrImg: HTMLImageElement | null,
+) {
+  // 1. Flat solid ISI Navy background (zero gradients / zero glow)
+  ctx.fillStyle = '#041F4E';
   ctx.fillRect(0, 0, W, H);
 
-  const sideGlow = ctx.createRadialGradient(W * 0.92, H * 0.68, 40, W * 0.92, H * 0.68, 560);
-  sideGlow.addColorStop(0, pal.glowColor);
-  sideGlow.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = sideGlow;
-  ctx.fillRect(0, 0, W, H);
-
-  // Subtle concentric rings sweeping from the right side
-  ctx.strokeStyle = pal.arcStroke;
-  ctx.lineWidth = 10;
-  for (let i = 0; i < 6; i++) {
+  // Subtle solid geometric arcs on the right (clean architectural lines)
+  ctx.strokeStyle = 'rgba(242, 177, 56, 0.14)';
+  ctx.lineWidth = 8;
+  for (let i = 0; i < 5; i++) {
     ctx.beginPath();
-    ctx.arc(W + 140, H * 0.58, 340 + i * 74, Math.PI * 0.62, Math.PI * 1.48);
+    ctx.arc(W + 130, H * 0.56, 330 + i * 76, Math.PI * 0.65, Math.PI * 1.45);
     ctx.stroke();
   }
 
-  // 2. Top-Left Official Event Lockup (Real Groupe ISI Logo | Vertical Rule | Title + Date + Location)
-  const topY = 54;
-  ctx.fillStyle = '#FFFFFF';
-  roundRectPath(ctx, 64, topY, 104, 104, 20);
-  ctx.fill();
-  if (logoImg) {
-    drawContainedLogo(ctx, logoImg, 72, topY + 8, 88, 88);
-  } else {
-    ctx.fillStyle = '#041F4E';
-    ctx.font = '900 36px "Montserrat", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('ISI', 116, topY + 54);
-    ctx.textBaseline = 'alphabetic';
-  }
+  // Top gold accent rule
+  ctx.fillStyle = '#F2B138';
+  ctx.fillRect(0, 0, W, 12);
 
-  // Vertical hairline separator
-  ctx.fillStyle = pal.headerLine;
-  ctx.fillRect(190, topY + 8, 2.5, 88);
+  // 2. Top-Left Official Event Lockup (Logo + Vertical Rule + Title/Date)
+  const topY = 58;
+  drawLogoBadge(ctx, logoImg, 64, topY, 96, '#FFFFFF');
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+  ctx.fillRect(182, topY + 6, 3, 84);
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = pal.headerTitle;
-  ctx.font = '800 30px "Montserrat", sans-serif';
-  ctx.fillText(truncate(ctx, (params.eventName || "JOURNÉE D'INTÉGRATION ISI").toUpperCase(), 800), 214, topY + 34);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 28px "Montserrat", sans-serif';
+  ctx.fillText(truncate(ctx, (params.eventName || "JOURNÉE D'INTÉGRATION ISI").toUpperCase(), 810), 206, topY + 32);
 
-  ctx.fillStyle = pal.headerDate;
-  ctx.font = '800 24px "Montserrat", sans-serif';
-  ctx.fillText(truncate(ctx, (params.eventDate || '2026').toUpperCase(), 800), 214, topY + 68);
+  ctx.fillStyle = '#F2B138';
+  ctx.font = '800 23px "Montserrat", sans-serif';
+  ctx.fillText(truncate(ctx, (params.eventDate || '2026').toUpperCase(), 810), 206, topY + 64);
 
-  ctx.fillStyle = pal.headerLoc;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
   ctx.font = '600 18px "Montserrat", sans-serif';
-  ctx.fillText(truncate(ctx, 'ISI KEUR MASSAR · DAKAR', 800), 214, topY + 96);
+  ctx.fillText('ISI KEUR MASSAR · DAKAR', 206, topY + 92);
 
-  // 3. Bold Two-Tone Headline: "J'Y" (White/Navy) + "SERAI !" (Gold/Blue)
-  const headY = 330;
+  // 3. Bold Two-Tone Headline: "J'Y SERAI !"
+  drawTwoToneHeadline(ctx, 326, '#FFFFFF', '#F2B138');
+
+  // 4. Central Circular Portrait + Offset Gold Ring + Vermilion Date Seal
+  const cx = W / 2;
+  const cy = 620;
+  const r = 224;
+
+  // Solid offset gold crescent behind portrait
+  ctx.fillStyle = '#F2B138';
+  ctx.beginPath();
+  ctx.arc(cx + 15, cy + 12, r + 8, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Crisp white outer ring
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 10, 0, Math.PI * 2);
+  ctx.fill();
+
+  drawCircularPhoto(ctx, params, cx, cy, r, '#0B2B63');
+
+  // Tilted vermilion date stamp
+  const shortBadge = extractShortDateBadge(params.eventDate);
+  drawDateStamp(ctx, cx + r * 0.87, cy - r * 0.67, shortBadge, '#C83E2B', '#FFFFFF');
+
+  // 5. Identity & Solid Bordered Tags
+  const fullName = formatDisplayName(params.firstName, params.lastName);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 48px "Montserrat", sans-serif';
+  ctx.fillText(truncate(ctx, fullName, W - 120), W / 2, 932);
+
+  const clsLine = params.classLabel ? `${params.classLabel} · ISI Keur Massar` : 'Étudiant · ISI Keur Massar';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+  ctx.font = '600 24px "Montserrat", sans-serif';
+  ctx.fillText(truncate(ctx, clsLine, W - 140), W / 2, 976);
+
+  const pill1 = `INTÉGRATION ISI · ${shortBadge.top} ${shortBadge.bottom}`.toUpperCase();
+  drawOutlinedPill(ctx, W / 2, 1014, pill1, 20, '#072963', '#F2B138', '#F2B138');
+
+  const hostDisplay = cleanShareHost(params.shareUrl);
+  drawOutlinedPill(ctx, W / 2, 1094, `Et toi ? Crée ton affiche : ${hostDisplay}`, 20, '#041F4E', 'rgba(255,255,255,0.45)', '#FFFFFF');
+
+  // 6. Clean White Institutional Footer
+  drawFooterStrip(ctx, logoImg, qrImg, '#FFFFFF', '#041F4E', '#475569', false);
+}
+
+/**
+ * TEMPLATE 2 — "Clair ISI" (Swiss Editorial Poster on Warm Paper #F4F4F1, Crisp Grid & Framed Portrait)
+ */
+function renderSwissEditorialPoster(
+  ctx: CanvasRenderingContext2D,
+  params: PosterRenderParams,
+  logoImg: HTMLImageElement | null,
+  qrImg: HTMLImageElement | null,
+) {
+  // 1. Flat milky paper canvas
+  ctx.fillStyle = '#F4F4F1';
+  ctx.fillRect(0, 0, W, H);
+
+  // Top solid ISI Navy institutional masthead
+  ctx.fillStyle = '#041F4E';
+  ctx.fillRect(0, 0, W, 162);
+  ctx.fillStyle = '#F2B138';
+  ctx.fillRect(0, 162, W, 8);
+
+  drawLogoBadge(ctx, logoImg, 64, 34, 94, '#FFFFFF');
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#F2B138';
+  ctx.font = '800 18px "Montserrat", sans-serif';
+  ctx.fillText('INSTITUT SUPÉRIEUR D’INFORMATIQUE · KEUR MASSAR', 184, 66);
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 32px "Montserrat", sans-serif';
+  ctx.fillText(truncate(ctx, (params.eventName || "JOURNÉE D'INTÉGRATION ISI").toUpperCase(), 830), 184, 110);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  ctx.font = '600 18px "Montserrat", sans-serif';
+  ctx.fillText(truncate(ctx, (params.eventDate || '2026').toUpperCase(), 830), 184, 140);
+
+  // 2. Monumental Swiss Headline aligned cleanly with thin structural rules
+  const headY = 306;
+  drawTwoToneHeadline(ctx, headY, '#041F4E', '#1863DC');
+
+  // Structural hairline rule
+  ctx.fillStyle = '#041F4E';
+  ctx.fillRect(64, 342, W - 128, 3);
+
+  // 3. Framed Editorial Portrait Card (Rounded Rectangle, crisp border + solid offset block)
+  const frameW = 470;
+  const frameH = 470;
+  const frameX = (W - frameW) / 2;
+  const frameY = 382;
+
+  // Solid offset graphic shadow block (pure Swiss print style, no blur/glow)
+  ctx.fillStyle = '#041F4E';
+  roundRectPath(ctx, frameX + 18, frameY + 18, frameW, frameH, 24);
+  ctx.fill();
+
+  // Crisp white mat frame
+  ctx.fillStyle = '#FFFFFF';
+  roundRectPath(ctx, frameX, frameY, frameW, frameH, 24);
+  ctx.fill();
+  ctx.strokeStyle = '#041F4E';
+  ctx.lineWidth = 4;
+  roundRectPath(ctx, frameX, frameY, frameW, frameH, 24);
+  ctx.stroke();
+
+  // Clipped portrait inside mat
+  const pad = 16;
+  ctx.save();
+  roundRectPath(ctx, frameX + pad, frameY + pad, frameW - pad * 2, frameH - pad * 2, 16);
+  ctx.clip();
+  ctx.fillStyle = '#E2E5EC';
+  ctx.fillRect(frameX + pad, frameY + pad, frameW - pad * 2, frameH - pad * 2);
+  if (params.photo) {
+    drawScaledImage(
+      ctx,
+      params.photo,
+      frameX + pad,
+      frameY + pad,
+      frameW - pad * 2,
+      frameH - pad * 2,
+      params.zoom,
+      params.offsetX,
+      params.offsetY,
+    );
+  } else {
+    drawPhotoPlaceholder(ctx, W / 2, frameY + frameH / 2, '#475569');
+  }
+  ctx.restore();
+
+  // Crisp rectangular date tag anchored top-right of portrait
+  const shortBadge = extractShortDateBadge(params.eventDate);
+  ctx.fillStyle = '#1863DC';
+  roundRectPath(ctx, frameX + frameW - 156, frameY - 22, 178, 60, 12);
+  ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.textAlign = 'center';
+  ctx.font = '800 22px "Montserrat", sans-serif';
+  ctx.fillText(`${shortBadge.top} ${shortBadge.bottom}`, frameX + frameW - 67, frameY + 16);
+
+  // 4. Structured Editorial Identity Block
+  const fullName = formatDisplayName(params.firstName, params.lastName);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#041F4E';
+  ctx.font = '900 50px "Montserrat", sans-serif';
+  ctx.fillText(truncate(ctx, fullName, W - 120), W / 2, 938);
+
+  const clsLine = params.classLabel ? `${params.classLabel} · ISI Keur Massar` : 'Étudiant · ISI Keur Massar';
+  ctx.fillStyle = '#1863DC';
+  ctx.font = '800 26px "Montserrat", sans-serif';
+  ctx.fillText(truncate(ctx, clsLine, W - 140), W / 2, 984);
+
+  // Bottom horizontal rule + share CTA
+  ctx.fillStyle = '#D5D5CE';
+  ctx.fillRect(140, 1020, W - 280, 2);
+
+  const hostDisplay = cleanShareHost(params.shareUrl);
+  drawOutlinedPill(ctx, W / 2, 1054, `Rejoins le mouvement : ${hostDisplay}`, 21, '#FFFFFF', '#041F4E', '#041F4E');
+
+  // 5. Inverted Solid ISI Navy Footer
+  drawFooterStrip(ctx, logoImg, qrImg, '#041F4E', '#FFFFFF', 'rgba(255,255,255,0.78)', true);
+}
+
+/**
+ * TEMPLATE 3 — "Bleu Royal" (Split Campus Conference Poster: Solid #1863DC Top + Solid #041F4E Bottom)
+ */
+function renderRoyalSplitPoster(
+  ctx: CanvasRenderingContext2D,
+  params: PosterRenderParams,
+  logoImg: HTMLImageElement | null,
+  qrImg: HTMLImageElement | null,
+) {
+  // 1. Crisp two-tone horizontal split (zero gradients!)
+  const splitY = 640;
+  ctx.fillStyle = '#1863DC';
+  ctx.fillRect(0, 0, W, splitY);
+
+  ctx.fillStyle = '#041F4E';
+  ctx.fillRect(0, splitY, W, H - splitY);
+
+  // Crisp gold divider bar across the middle
+  ctx.fillStyle = '#F2B138';
+  ctx.fillRect(0, splitY - 6, W, 12);
+
+  // Subtle vertical structural grid lines in top half
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+  ctx.lineWidth = 2;
+  for (let x = 108; x < W; x += 108) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, splitY - 6);
+    ctx.stroke();
+  }
+
+  // 2. Centered Institutional Header Pill + Logo
+  const topY = 52;
+  drawLogoBadge(ctx, logoImg, 64, topY, 92, '#FFFFFF');
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 28px "Montserrat", sans-serif';
+  ctx.fillText(truncate(ctx, (params.eventName || "JOURNÉE D'INTÉGRATION ISI").toUpperCase(), 800), 178, topY + 38);
+
+  ctx.fillStyle = '#F2B138';
+  ctx.font = '800 22px "Montserrat", sans-serif';
+  ctx.fillText(truncate(ctx, `${(params.eventDate || '2026').toUpperCase()} · ISI KEUR MASSAR`, 800), 178, topY + 74);
+
+  // 3. Bold Headline above portrait
+  drawTwoToneHeadline(ctx, 290, '#FFFFFF', '#F2B138');
+
+  // 4. Portrait Card Straddling the Split Line (Conference Badge Aesthetic)
+  const cardW = 460;
+  const cardH = 510;
+  const cardX = (W - cardW) / 2;
+  const cardY = 350;
+
+  // Crisp white frame
+  ctx.fillStyle = '#FFFFFF';
+  roundRectPath(ctx, cardX, cardY, cardW, cardH, 32);
+  ctx.fill();
+
+  const innerPad = 14;
+  ctx.save();
+  roundRectPath(ctx, cardX + innerPad, cardY + innerPad, cardW - innerPad * 2, cardH - innerPad * 2, 22);
+  ctx.clip();
+  ctx.fillStyle = '#0B2B63';
+  ctx.fillRect(cardX + innerPad, cardY + innerPad, cardW - innerPad * 2, cardH - innerPad * 2);
+  if (params.photo) {
+    drawScaledImage(
+      ctx,
+      params.photo,
+      cardX + innerPad,
+      cardY + innerPad,
+      cardW - innerPad * 2,
+      cardH - innerPad * 2,
+      params.zoom,
+      params.offsetX,
+      params.offsetY,
+    );
+  } else {
+    drawPhotoPlaceholder(ctx, W / 2, cardY + cardH / 2, 'rgba(255,255,255,0.75)');
+  }
+  ctx.restore();
+
+  // Solid gold ribbon badge bottom-center of portrait card
+  const shortBadge = extractShortDateBadge(params.eventDate);
+  const tagText = `${shortBadge.top} ${shortBadge.bottom} · ISI 2026`.toUpperCase();
+  drawOutlinedPill(ctx, W / 2, cardY + cardH - 28, tagText, 20, '#F2B138', '#041F4E', '#041F4E');
+
+  // 5. Name & Class on Deep Navy Lower Half
+  const fullName = formatDisplayName(params.firstName, params.lastName);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '900 50px "Montserrat", sans-serif';
+  ctx.fillText(truncate(ctx, fullName, W - 120), W / 2, 954);
+
+  const clsLine = params.classLabel ? `${params.classLabel} · ISI Keur Massar` : 'Étudiant · ISI Keur Massar';
+  ctx.fillStyle = '#F2B138';
+  ctx.font = '700 25px "Montserrat", sans-serif';
+  ctx.fillText(truncate(ctx, clsLine, W - 140), W / 2, 1000);
+
+  const hostDisplay = cleanShareHost(params.shareUrl);
+  drawOutlinedPill(ctx, W / 2, 1044, `Crée ton affiche : ${hostDisplay}`, 20, '#072963', 'rgba(242,177,56,0.75)', '#FFFFFF');
+
+  // 6. Clean White Institutional Footer
+  drawFooterStrip(ctx, logoImg, qrImg, '#FFFFFF', '#041F4E', '#475569', false);
+}
+
+/* ---------- Shared Clean Drawing Primitives ---------- */
+
+function drawLogoBadge(
+  ctx: CanvasRenderingContext2D,
+  logoImg: HTMLImageElement | null,
+  x: number,
+  y: number,
+  size: number,
+  bg: string,
+) {
+  ctx.fillStyle = bg;
+  roundRectPath(ctx, x, y, size, size, 18);
+  ctx.fill();
+  if (logoImg) {
+    drawContainedLogo(ctx, logoImg, x + 8, y + 8, size - 16, size - 16);
+  } else {
+    ctx.fillStyle = '#041F4E';
+    ctx.font = '900 32px "Montserrat", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('ISI', x + size / 2, y + size / 2 + 2);
+    ctx.textBaseline = 'alphabetic';
+  }
+}
+
+function drawTwoToneHeadline(
+  ctx: CanvasRenderingContext2D,
+  y: number,
+  leftColor: string,
+  rightColor: string,
+) {
   const leftWord = "J'Y ";
   const rightWord = 'SERAI !';
-  ctx.font = '900 124px "Montserrat", sans-serif';
+  ctx.font = '900 120px "Montserrat", sans-serif';
   const leftW = ctx.measureText(leftWord).width;
   const rightW = ctx.measureText(rightWord).width;
   const startX = (W - (leftW + rightW)) / 2;
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = pal.titleLeft;
-  ctx.fillText(leftWord, startX, headY);
-  ctx.fillStyle = pal.titleRight;
-  ctx.fillText(rightWord, startX + leftW, headY);
+  ctx.fillStyle = leftColor;
+  ctx.fillText(leftWord, startX, y);
+  ctx.fillStyle = rightColor;
+  ctx.fillText(rightWord, startX + leftW, y);
+}
 
-  // 4. Central Circular Portrait + Offset Crescent Ring + Angled Date Sticker
-  const cx = W / 2;
-  const cy = 626;
-  const r = 228;
-
-  // Offset gold/accent crescent ring behind bottom-right of portrait
-  ctx.fillStyle = pal.ringAccent;
-  ctx.beginPath();
-  ctx.arc(cx + 14, cy + 12, r + 8, 0, Math.PI * 2);
-  ctx.fill();
-
-  // White portrait frame ring
-  ctx.fillStyle = pal.ringOuter;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r + 10, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Clipped circular photo
+function drawCircularPhoto(
+  ctx: CanvasRenderingContext2D,
+  params: PosterRenderParams,
+  cx: number,
+  cy: number,
+  r: number,
+  placeholderBg: string,
+) {
   ctx.save();
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.clip();
-  ctx.fillStyle = themeId === 'isi-light' ? '#E4E6EC' : '#0B2B63';
+  ctx.fillStyle = placeholderBg;
   ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
-
   if (params.photo) {
     drawScaledImage(ctx, params.photo, cx - r, cy - r, r * 2, r * 2, params.zoom, params.offsetX, params.offsetY);
   } else {
-    ctx.fillStyle = themeId === 'isi-light' ? '#64748B' : 'rgba(255,255,255,0.65)';
-    ctx.textAlign = 'center';
-    ctx.font = '700 24px "Montserrat", sans-serif';
-    ctx.fillText('VOTRE PHOTO', cx, cy - 6);
-    ctx.font = '500 18px "Montserrat", sans-serif';
-    ctx.fillText('Ajoutez votre portrait', cx, cy + 28);
+    drawPhotoPlaceholder(ctx, cx, cy, 'rgba(255,255,255,0.75)');
   }
   ctx.restore();
+}
 
-  // Tilted circular date badge overlapping top-right edge (Dakar Bitcoin Days signature!)
-  const badgeX = cx + r * 0.88;
-  const badgeY = cy - r * 0.68;
-  const badgeR = 76;
+function drawPhotoPlaceholder(ctx: CanvasRenderingContext2D, cx: number, cy: number, color: string) {
+  ctx.fillStyle = color;
+  ctx.textAlign = 'center';
+  ctx.font = '800 26px "Montserrat", sans-serif';
+  ctx.fillText('VOTRE PHOTO', cx, cy - 6);
+  ctx.font = '600 18px "Montserrat", sans-serif';
+  ctx.fillText('Portrait étudiant', cx, cy + 28);
+}
+
+function drawDateStamp(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  badge: { top: string; bottom: string },
+  bg: string,
+  fg: string,
+) {
   ctx.save();
-  ctx.translate(badgeX, badgeY);
-  ctx.rotate(-0.18);
-  ctx.fillStyle = pal.stickerBg;
+  ctx.translate(x, y);
+  ctx.rotate(-0.16);
+  ctx.fillStyle = bg;
   ctx.beginPath();
-  ctx.arc(0, 0, badgeR, 0, Math.PI * 2);
+  ctx.arc(0, 0, 74, 0, Math.PI * 2);
   ctx.fill();
-
-  const shortBadge = extractShortDateBadge(params.eventDate);
-  ctx.fillStyle = pal.stickerText;
+  ctx.fillStyle = fg;
   ctx.textAlign = 'center';
-  ctx.font = '900 28px "Montserrat", sans-serif';
-  ctx.fillText(shortBadge.top, 0, -4);
-  ctx.font = '800 24px "Montserrat", sans-serif';
-  ctx.fillText(shortBadge.bottom, 0, 28);
+  ctx.font = '900 26px "Montserrat", sans-serif';
+  ctx.fillText(badge.top, 0, -4);
+  ctx.font = '800 23px "Montserrat", sans-serif';
+  ctx.fillText(badge.bottom, 0, 26);
   ctx.restore();
+}
 
-  // 5. Centered Name, Class & Outlined Pill Tags
-  const fullName = formatDisplayName(params.firstName, params.lastName);
-  ctx.textAlign = 'center';
-  ctx.fillStyle = pal.nameColor;
-  ctx.font = '800 48px "Montserrat", sans-serif';
-  ctx.fillText(truncate(ctx, fullName, W - 120), W / 2, 938);
-
-  const clsLine = params.classLabel ? `${params.classLabel} · ISI Keur Massar` : 'Étudiant · ISI Keur Massar';
-  ctx.fillStyle = pal.subColor;
-  ctx.font = '500 25px "Montserrat", sans-serif';
-  ctx.fillText(truncate(ctx, clsLine, W - 140), W / 2, 982);
-
-  // Pill 1: Edition / Event tag
-  const pill1Text = `INTÉGRATION ISI 2026 · ${shortBadge.top} ${shortBadge.bottom}`.toUpperCase();
-  drawOutlinedPill(ctx, W / 2, 1022, pill1Text, 20, pal.pillBg, pal.pillBorder, pal.pillText);
-
-  // Pill 2: Invite CTA pill
-  const hostDisplay = cleanShareHost(params.shareUrl);
-  const pill2Text = `Et toi ? Crée ton affiche : ${hostDisplay}`;
-  drawOutlinedPill(ctx, W / 2, 1106, pill2Text, 21, pal.pillBg, pal.pillBorder, pal.nameColor);
-
-  // 6. Crisp Bottom Footer Strip with Real Groupe ISI Logo + QR Invite
+function drawFooterStrip(
+  ctx: CanvasRenderingContext2D,
+  logoImg: HTMLImageElement | null,
+  qrImg: HTMLImageElement | null,
+  bg: string,
+  ink: string,
+  muted: string,
+  logoNeedsWhiteBox: boolean,
+) {
   const footerH = 148;
   const footerY = H - footerH;
-  ctx.fillStyle = pal.footerBg;
+  ctx.fillStyle = bg;
   ctx.fillRect(0, footerY, W, footerH);
 
   let textStartX = 64;
   if (logoImg) {
-    const logoBox = 92;
+    const logoBox = 90;
     const lx = 64;
     const ly = footerY + (footerH - logoBox) / 2;
-    if (themeId === 'isi-light') {
+    if (logoNeedsWhiteBox) {
       ctx.fillStyle = '#FFFFFF';
       roundRectPath(ctx, lx, ly, logoBox, logoBox, 14);
       ctx.fill();
@@ -339,15 +543,15 @@ export async function renderPosterToCanvas(params: PosterRenderParams): Promise<
   }
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = pal.footerMuted;
+  ctx.fillStyle = muted;
   ctx.font = '700 16px "Montserrat", sans-serif';
   ctx.fillText('INSTITUT SUPÉRIEUR D’INFORMATIQUE', textStartX, footerY + 52);
 
-  ctx.fillStyle = pal.footerInk;
+  ctx.fillStyle = ink;
   ctx.font = '800 26px "Montserrat", sans-serif';
   ctx.fillText('ISI KEUR MASSAR · PROMO 2026', textStartX, footerY + 90);
 
-  ctx.fillStyle = pal.footerMuted;
+  ctx.fillStyle = muted;
   ctx.font = '600 17px "Montserrat", sans-serif';
   ctx.fillText('Comité d’Organisation · Journée d’Intégration', textStartX, footerY + 122);
 
@@ -374,7 +578,7 @@ function drawOutlinedPill(
 ) {
   ctx.font = `700 ${fontSize}px "Montserrat", sans-serif`;
   const textW = ctx.measureText(text).width;
-  const pillW = Math.min(textW + 64, W - 110);
+  const pillW = Math.min(textW + 60, W - 110);
   const pillH = fontSize + 28;
   const x = centerX - pillW / 2;
 
